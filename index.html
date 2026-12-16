@@ -6,6 +6,7 @@
   <title>Sistema Integral Control Logístico</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <script>
     tailwind.config = {
@@ -67,9 +68,7 @@
       <form onsubmit="handleAuthLogin(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Seleccionar Usuario Autorizado *</label>
-          <select id="auth-user-select" name="userId" onchange="syncAuthUserInput(this.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-brand-500">
-            <!-- Cargado por JS -->
-          </select>
+          <select id="auth-user-select" name="userId" onchange="syncAuthUserInput(this.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-brand-500"></select>
         </div>
 
         <div>
@@ -97,7 +96,6 @@
 
     <!-- SIDEBAR DE NAVEGACIÓN -->
     <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0">
-      <!-- Marca / Título Editable -->
       <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
           <div id="app-logo-badge" class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 flex items-center justify-center text-white font-bold shadow-md shadow-brand-500/25 shrink-0 overflow-hidden">
@@ -121,10 +119,14 @@
         </div>
       </div>
 
+      <!-- Indicador Estado de Nube Supabase -->
+      <div class="px-4 py-2 border-b border-slate-200 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-900/30 flex items-center justify-between text-[11px]">
+        <span class="text-slate-500">Nube Supabase:</span>
+        <span id="cloud-status-badge" class="font-semibold text-amber-500">Conectando...</span>
+      </div>
+
       <!-- Menú de Módulos -->
-      <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        <!-- Se renderiza dinámicamente según permisos -->
-      </nav>
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-4 space-y-1"></nav>
 
       <!-- Footer Sidebar: Herramientas de Datos -->
       <div class="p-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
@@ -162,23 +164,23 @@
           </div>
         </div>
 
-        <!-- Controles Derecho: Cambio Rápido de Usuario/Rol & Tema -->
+        <!-- Controles Derecho: Cambio Rápido de Usuario/Rol, Sync Manual & Tema -->
         <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-          <!-- Selector de Usuario / Cambio de Rol -->
           <div class="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
             <svg class="w-4 h-4 text-brand-500 hidden sm:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-            <select id="active-user-selector" onchange="switchActiveUser(this.value)" class="bg-transparent text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 outline-none cursor-pointer pr-1 max-w-[140px] sm:max-w-[210px]">
-              <!-- Opciones cargadas por JS -->
-            </select>
+            <select id="active-user-selector" onchange="switchActiveUser(this.value)" class="bg-transparent text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 outline-none cursor-pointer pr-1 max-w-[140px] sm:max-w-[210px]"></select>
           </div>
 
-          <!-- Botón Cerrar Sesión / Pantalla de Autorización -->
+          <button onclick="syncNowWithSupabase()" title="Sincronizar ahora con Supabase" class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-brand-500/15 hover:text-brand-500 text-xs font-semibold transition flex items-center gap-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span class="hidden xl:inline">Sync</span>
+          </button>
+
           <button onclick="logoutToAuthScreen()" title="Cerrar sesión" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-rose-500/15 hover:text-rose-500 text-xs font-semibold transition flex items-center gap-1.5">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
             <span class="hidden md:inline">Salir</span>
           </button>
 
-          <!-- Botón Tema Oscuro / Claro -->
           <button onclick="toggleTheme()" title="Cambiar tema" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
             <svg id="icon-sun" class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
             <svg id="icon-moon" class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
@@ -187,9 +189,7 @@
       </header>
 
       <!-- CONTENEDOR DINÁMICO DE VISTAS / MÓDULOS -->
-      <main id="main-content" class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
-        <!-- El contenido de cada módulo se inyecta aquí -->
-      </main>
+      <main id="main-content" class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6"></main>
     </div>
   </div>
 
@@ -202,24 +202,33 @@
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
-      <div id="modal-body" class="p-6 max-h-[80vh] overflow-y-auto">
-        <!-- Formulario dinámico -->
-      </div>
+      <div id="modal-body" class="p-6 max-h-[80vh] overflow-y-auto"></div>
     </div>
   </div>
 
   <script>
     /**
      * ============================================================================
-     * NEXUSSGI — SISTEMA DE GESTIÓN INTEGRAL (ERP) INTERCONECTADO
-     * Arquitectura de Estado Centralizado + Persistencia localStorage + Auditoría
+     * NEXUSSGI — SISTEMA DE GESTIÓN INTEGRAL (ERP) INTERCONECTADO + SUPABASE
      * ============================================================================
      */
 
     const STORAGE_KEY = 'nexussgi_erp_state_v1';
     const TODAY = new Date().toISOString().split('T')[0];
 
-    // Definición de Módulos del Sistema
+    // Configuración de conexión a tu proyecto de Supabase
+    const SUPABASE_CONFIG = {
+      url: 'https://mlzodregrjrhsxlmunjtu.supabase.co',
+      publishableKey: 'sb_publishable_4sPe7NhoRJP9YaQbf4GAAw_3lFk-1Zn',
+      table: 'nexussgi_estado',
+      rowId: 'estado_global'
+    };
+
+    let supabaseClient = null;
+    let supabaseConnected = false;
+    let isApplyingRemoteState = false;
+    let cloudPushTimer = null;
+
     const MODULES_CONFIG = [
       { id: 'dashboard', label: 'Dashboard Ejecutivo', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
       { id: 'workorders', label: 'Órdenes de Trabajo', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' },
@@ -230,7 +239,6 @@
       { id: 'users', label: 'Usuarios y Permisos', icon: 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z' }
     ];
 
-    // Datos iniciales realistas precargados
     function getDefaultState() {
       const dMinus = (days) => {
         const dt = new Date();
@@ -241,6 +249,7 @@
       return {
         systemName: 'Sistema Integral Control Logístico',
         systemLogoEmoji: '',
+        systemLogoImage: '',
         isAuthenticated: false,
         currentUserId: 'usr-1',
         currentModule: 'dashboard',
@@ -319,9 +328,7 @@
             invoiceNumber: 'FAC-001-00412',
             date: dMinus(5),
             status: 'Recibida',
-            items: [
-              { materialId: 'mat-1', qty: 10, unitCost: 185.00 }
-            ],
+            items: [{ materialId: 'mat-1', qty: 10, unitCost: 185.00 }],
             total: 1850.00,
             notes: 'Entrega completa en almacén central'
           },
@@ -331,9 +338,7 @@
             invoiceNumber: 'FAC-002-00188',
             date: dMinus(2),
             status: 'Recibida',
-            items: [
-              { materialId: 'mat-3', qty: 40, unitCost: 12.75 }
-            ],
+            items: [{ materialId: 'mat-3', qty: 40, unitCost: 12.75 }],
             total: 510.00,
             notes: 'Material certificado'
           },
@@ -376,10 +381,10 @@
           { id: 'kml-2', date: dMinus(1), vehicleId: 'veh-3', driverId: 'emp-3', workOrderId: 'OT-2026-102', startKm: 67740, endKm: 67890, distance: 150, purpose: 'Soporte técnico Centro Logístico Sur' }
         ],
         fuelLogs: [
-          { id: 'fuel-1', date: dMinus(5), vehicleId: 'veh-1', driverId: 'emp-1', workOrderId: 'OT-2026-101', odometer: 47800, liters: 55.0, cost: 68.75, station: 'Estación Puma Centro', efficiency: 0 },
-          { id: 'fuel-2', date: dMinus(2), vehicleId: 'veh-1', driverId: 'emp-1', workOrderId: 'OT-2026-101', odometer: 48250, liters: 42.5, cost: 53.12, station: 'Texaco Boulevard', efficiency: 10.59 },
-          { id: 'fuel-3', date: dMinus(2), vehicleId: 'veh-2', driverId: 'emp-4', workOrderId: '', odometer: 112400, liters: 85.0, cost: 102.00, station: 'Uno Petro Industrial', efficiency: 7.40 },
-          { id: 'fuel-4', date: dMinus(1), vehicleId: 'veh-3', driverId: 'emp-3', workOrderId: 'OT-2026-102', odometer: 67890, liters: 48.0, cost: 60.00, station: 'Estación Puma Centro', efficiency: 9.80 }
+          { id: 'fuel-1', date: dMinus(5), vehicleId: 'veh-1', driverId: 'emp-1', workOrderId: 'OT-2026-101', odometer: 47800, gallons: 14.5, cost: 68.75, station: 'Estación Puma Centro', efficiency: 0 },
+          { id: 'fuel-2', date: dMinus(2), vehicleId: 'veh-1', driverId: 'emp-1', workOrderId: 'OT-2026-101', odometer: 48250, gallons: 11.2, cost: 53.12, station: 'Texaco Boulevard', efficiency: 40.18 },
+          { id: 'fuel-3', date: dMinus(2), vehicleId: 'veh-2', driverId: 'emp-4', workOrderId: '', odometer: 112400, gallons: 22.4, cost: 102.00, station: 'Uno Petro Industrial', efficiency: 28.00 },
+          { id: 'fuel-4', date: dMinus(1), vehicleId: 'veh-3', driverId: 'emp-3', workOrderId: 'OT-2026-102', odometer: 67890, gallons: 12.7, cost: 60.00, station: 'Estación Puma Centro', efficiency: 37.10 }
         ],
         workOrders: [
           {
@@ -419,34 +424,55 @@
         auditLog: [
           { id: 'aud-1', timestamp: `${TODAY} 08:30`, user: 'Carlos Mendoza', module: 'Órdenes de Trabajo', action: 'Creó orden OT-2026-102 para Embotelladora Nacional' },
           { id: 'aud-2', timestamp: `${dMinus(1)} 16:15`, user: 'Elena Ríos', module: 'Compras', action: 'Recibió orden OC-2026-002 (+40 Tubo Conduit EMT)' },
-          { id: 'aud-3', timestamp: `${dMinus(2)} 11:20`, user: 'Roberto Vargas', module: 'Flota', action: 'Registró carga de combustible 42.5L en HAA-4520' }
+          { id: 'aud-3', timestamp: `${dMinus(2)} 11:20`, user: 'Roberto Vargas', module: 'Flota', action: 'Registró carga de combustible 11.2 gal en HAA-4520' }
         ]
       };
     }
 
-    // Cargar estado desde localStorage o inicializar demo
     let state = null;
     let chartInstances = {};
     state = loadState();
+
+    function normalizeLoadedState(parsed) {
+      const def = getDefaultState();
+      return {
+        ...def,
+        ...parsed,
+        users: Array.isArray(parsed.users) && parsed.users.length ? parsed.users : def.users,
+        materials: Array.isArray(parsed.materials) ? parsed.materials : def.materials,
+        movements: Array.isArray(parsed.movements) ? parsed.movements : def.movements,
+        staffAssignments: Array.isArray(parsed.staffAssignments) ? parsed.staffAssignments : def.staffAssignments,
+        purchases: Array.isArray(parsed.purchases) ? parsed.purchases : def.purchases,
+        staff: Array.isArray(parsed.staff) ? parsed.staff : def.staff,
+        attendance: Array.isArray(parsed.attendance) ? parsed.attendance : def.attendance,
+        vehicles: Array.isArray(parsed.vehicles) ? parsed.vehicles : def.vehicles,
+        mileageLogs: Array.isArray(parsed.mileageLogs) ? parsed.mileageLogs : def.mileageLogs,
+        fuelLogs: Array.isArray(parsed.fuelLogs) ? parsed.fuelLogs : def.fuelLogs,
+        workOrders: Array.isArray(parsed.workOrders) ? parsed.workOrders : def.workOrders,
+        auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : def.auditLog
+      };
+    }
 
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && parsed.users && parsed.materials) return parsed;
+          if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.materials)) {
+            return normalizeLoadedState(parsed);
+          }
         }
       } catch (e) {
-        console.error('Error cargando estado:', e);
+        console.error('Error cargando estado local:', e);
       }
       const def = getDefaultState();
-      saveState(def);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
       return def;
     }
 
-    function saveState(newState) {
+    function saveState(newState, skipCloudPush = false) {
       if (newState !== undefined) {
-        state = newState;
+        state = normalizeLoadedState(newState);
       }
       if (!state) return;
       try {
@@ -454,6 +480,182 @@
       } catch (e) {
         showToast('Advertencia: No se pudo guardar en almacenamiento local', 'warning');
       }
+      if (!skipCloudPush && !isApplyingRemoteState && supabaseConnected) {
+        scheduleCloudPush();
+      }
+    }
+
+    function scheduleCloudPush() {
+      if (cloudPushTimer) clearTimeout(cloudPushTimer);
+      cloudPushTimer = setTimeout(() => {
+        pushStateToSupabaseNow(false);
+      }, 350);
+    }
+
+    async function pushStateToSupabaseNow(notifyUser = false) {
+      if (!state) return;
+      try {
+        if (!supabaseClient && window.supabase && typeof window.supabase.createClient === 'function') {
+          supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.publishableKey, {
+            auth: { persistSession: false, autoRefreshToken: false }
+          });
+        }
+
+        if (supabaseClient) {
+          const { error } = await supabaseClient
+            .from(SUPABASE_CONFIG.table)
+            .upsert({
+              id: SUPABASE_CONFIG.rowId,
+              payload: state,
+              updated_at: new Date().toISOString()
+            }, { onConflict: 'id' });
+
+          if (error) throw error;
+        } else {
+          const restUrl = `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.table}?on_conflict=id`;
+          const res = await fetch(restUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'apikey': SUPABASE_CONFIG.publishableKey,
+              'Authorization': `Bearer ${SUPABASE_CONFIG.publishableKey}`,
+              'Prefer': 'resolution=merge-duplicates,return=minimal'
+            },
+            body: JSON.stringify([{
+              id: SUPABASE_CONFIG.rowId,
+              payload: state,
+              updated_at: new Date().toISOString()
+            }])
+          });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+        }
+        supabaseConnected = true;
+        updateCloudBadge('En línea', 'text-emerald-500');
+        if (notifyUser) showToast('Sincronizado con Supabase', 'success');
+      } catch (_) {
+        supabaseConnected = false;
+        updateCloudBadge('Modo local', 'text-amber-500');
+        if (notifyUser) showToast('Sin red hacia Supabase: guardado en local', 'warning');
+      }
+    }
+
+    async function initSupabaseSync() {
+      if (!SUPABASE_CONFIG.url || !SUPABASE_CONFIG.publishableKey) {
+        updateCloudBadge('Solo local', 'text-slate-400');
+        return;
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        supabaseConnected = false;
+        updateCloudBadge('Modo local', 'text-amber-500');
+        return;
+      }
+
+      updateCloudBadge('Conectando...', 'text-amber-500');
+
+      try {
+        if (window.supabase && typeof window.supabase.createClient === 'function') {
+          supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.publishableKey, {
+            auth: { persistSession: false, autoRefreshToken: false }
+          });
+
+          const { data, error } = await supabaseClient
+            .from(SUPABASE_CONFIG.table)
+            .select('payload')
+            .eq('id', SUPABASE_CONFIG.rowId)
+            .maybeSingle();
+
+          if (error) throw error;
+
+          if (data && data.payload && Array.isArray(data.payload.users) && Array.isArray(data.payload.materials)) {
+            isApplyingRemoteState = true;
+            state = normalizeLoadedState(data.payload);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            isApplyingRemoteState = false;
+            renderApp();
+          } else {
+            await pushStateToSupabaseNow(false);
+          }
+
+          supabaseConnected = true;
+          updateCloudBadge('En línea', 'text-emerald-500');
+
+          try {
+            supabaseClient
+              .channel('nexussgi_realtime_channel')
+              .on(
+                'postgres_changes',
+                {
+                  event: '*',
+                  schema: 'public',
+                  table: SUPABASE_CONFIG.table,
+                  filter: `id=eq.${SUPABASE_CONFIG.rowId}`
+                },
+                (payloadEvent) => {
+                  const remotePayload = payloadEvent?.new?.payload;
+                  if (!remotePayload || !Array.isArray(remotePayload.users) || !Array.isArray(remotePayload.materials)) return;
+                  const serializedRemote = JSON.stringify(remotePayload);
+                  if (serializedRemote === JSON.stringify(state)) return;
+
+                  isApplyingRemoteState = true;
+                  state = normalizeLoadedState(remotePayload);
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                  isApplyingRemoteState = false;
+                  renderApp();
+                  showToast('Datos actualizados desde Supabase', 'info');
+                }
+              )
+              .subscribe();
+          } catch (_) {
+            // Realtime opcional si el entorno bloquea WebSockets
+          }
+          return;
+        }
+
+        const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.table}?id=eq.${encodeURIComponent(SUPABASE_CONFIG.rowId)}&select=payload`;
+        const resp = await fetch(endpoint, {
+          headers: {
+            'apikey': SUPABASE_CONFIG.publishableKey,
+            'Authorization': `Bearer ${SUPABASE_CONFIG.publishableKey}`
+          }
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const rows = await resp.json();
+        const remotePayload = Array.isArray(rows) && rows[0] ? rows[0].payload : null;
+
+        if (remotePayload && Array.isArray(remotePayload.users) && Array.isArray(remotePayload.materials)) {
+          isApplyingRemoteState = true;
+          state = normalizeLoadedState(remotePayload);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          isApplyingRemoteState = false;
+          renderApp();
+        } else {
+          await pushStateToSupabaseNow(false);
+        }
+
+        supabaseConnected = true;
+        updateCloudBadge('En línea', 'text-emerald-500');
+      } catch (_) {
+        supabaseConnected = false;
+        updateCloudBadge('Modo local', 'text-amber-500');
+      }
+    }
+
+    function updateCloudBadge(label, colorClass) {
+      const el = document.getElementById('cloud-status-badge');
+      if (!el) return;
+      el.textContent = label;
+      el.className = `font-semibold ${colorClass}`;
+    }
+
+    async function syncNowWithSupabase() {
+      if (!supabaseClient) {
+        await initSupabaseSync();
+        return;
+      }
+      await pushStateToSupabaseNow(true);
     }
 
     function logAudit(module, action) {
@@ -748,7 +950,6 @@
       }
       state.currentModule = moduleId;
       saveState();
-      // Cerrar sidebar en móviles
       const sidebar = document.getElementById('sidebar');
       if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
         toggleSidebar();
@@ -760,6 +961,7 @@
       renderSystemBrand();
       renderAuthScreen();
       if (!state || !state.isAuthenticated) return;
+      updateCloudBadge(supabaseConnected ? 'En línea' : 'Local / Sync', supabaseConnected ? 'text-emerald-500' : 'text-amber-500');
       renderTopbarUserSelector();
       renderSidebar();
       renderCurrentModule();
@@ -935,7 +1137,6 @@
     }
 
     function renderCurrentModule() {
-      // Destruir gráficos previos antes de cambiar vista
       Object.values(chartInstances).forEach(ch => ch && ch.destroy());
       chartInstances = {};
 
@@ -1003,7 +1204,6 @@
     function renderDashboard() {
       const main = document.getElementById('main-content');
 
-      // Cálculo de KPIs en tiempo real
       const invValue = state.materials.reduce((acc, m) => acc + (m.stock * m.unitCost), 0);
       const lowStockItems = state.materials.filter(m => m.stock <= m.minStock);
       const activeWOs = state.workOrders.filter(w => w.status === 'Pendiente' || w.status === 'En Progreso');
@@ -1016,11 +1216,10 @@
 
       main.innerHTML = `
         <div class="fade-in space-y-6">
-          <!-- Encabezado -->
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 class="text-2xl font-bold tracking-tight">Dashboard Ejecutivo</h1>
-              <p class="text-sm text-slate-500 dark:text-slate-400">Visión consolidada en tiempo real de operaciones, inventario, flota y personal.</p>
+              <p class="text-sm text-slate-500 dark:text-slate-400">Visión consolidada en tiempo real sincronizada con Supabase.</p>
             </div>
             <div class="flex flex-wrap gap-2">
               ${can('workorders', 'create') ? `<button onclick="navigateTo('workorders'); setTimeout(()=>openWorkOrderModal(),50)" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl shadow-sm transition">+ Nueva Orden Trabajo</button>` : ''}
@@ -1028,9 +1227,7 @@
             </div>
           </div>
 
-          <!-- Grid de 6 Tarjetas KPI -->
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            <!-- KPI 1: Valor Inventario -->
             <div onclick="navigateTo('inventory')" class="cursor-pointer bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-brand-500/50 transition shadow-xs">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Valor Total Inventario</span>
@@ -1042,7 +1239,6 @@
               <p class="text-xs text-slate-500 mt-1">${state.materials.length} SKUs registrados en almacén</p>
             </div>
 
-            <!-- KPI 2: Alertas Stock Bajo -->
             <div onclick="navigateTo('inventory')" class="cursor-pointer bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-amber-500/50 transition shadow-xs">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Alertas de Stock Bajo</span>
@@ -1054,7 +1250,6 @@
               <p class="text-xs text-slate-500 mt-1 truncate">${lowStockItems.length > 0 ? 'Crítico: ' + lowStockItems.map(i=>i.code).join(', ') : 'Todo el inventario en nivel óptimo'}</p>
             </div>
 
-            <!-- KPI 3: Órdenes de Trabajo Activas -->
             <div onclick="navigateTo('workorders')" class="cursor-pointer bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-brand-500/50 transition shadow-xs">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Órdenes Trabajo Activas</span>
@@ -1066,7 +1261,6 @@
               <p class="text-xs text-slate-500 mt-1">${state.workOrders.filter(w=>w.status==='Completada').length} completadas exitosamente</p>
             </div>
 
-            <!-- KPI 4: Consumo Combustible -->
             <div onclick="navigateTo('fleet')" class="cursor-pointer bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-sky-500/50 transition shadow-xs">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Consumo Combustible</span>
@@ -1078,7 +1272,6 @@
               <p class="text-xs text-slate-500 mt-1">${totalFuelGallons.toFixed(2)} Galones cargados en flota</p>
             </div>
 
-            <!-- KPI 5: Estado de Flota -->
             <div onclick="navigateTo('fleet')" class="cursor-pointer bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 transition shadow-xs">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Flota Vehicular</span>
@@ -1090,7 +1283,6 @@
               <p class="text-xs text-slate-500 mt-1">${workshopVehicles} unidad(es) en taller de mantenimiento</p>
             </div>
 
-            <!-- KPI 6: Asistencia Hoy -->
             <div onclick="navigateTo('staff')" class="cursor-pointer bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-teal-500/50 transition shadow-xs">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Asistencia Personal Hoy</span>
@@ -1103,7 +1295,6 @@
             </div>
           </div>
 
-          <!-- Gráficos Interactivos -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800">
               <h3 class="text-sm font-bold mb-4">Movimientos Inventario (Entradas vs Salidas)</h3>
@@ -1119,9 +1310,7 @@
             </div>
           </div>
 
-          <!-- Actividad Reciente & Alertas Stock Bajo -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <!-- Auditoría en Vivo -->
             <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
               <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <h3 class="font-bold text-sm">Actividad Reciente del Sistema (Auditoría en Vivo)</h3>
@@ -1151,7 +1340,6 @@
               </div>
             </div>
 
-            <!-- Panel de Reposición Urgente -->
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
               <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <h3 class="font-bold text-sm">Alertas de Reposición</h3>
@@ -1186,7 +1374,6 @@
       const textColor = isDark ? '#94a3b8' : '#475569';
       const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(148, 163, 184, 0.2)';
 
-      // 1. Gráfico Movimientos
       const entradas = state.movements.filter(m => m.type === 'Entrada').reduce((s, m) => s + Number(m.qty), 0);
       const salidas = state.movements.filter(m => m.type === 'Salida').reduce((s, m) => s + Number(m.qty), 0);
 
@@ -1213,7 +1400,6 @@
         }
       });
 
-      // 2. Gráfico Combustible por Vehículo
       const fuelByVehicle = state.vehicles.map(v => {
         const sum = state.fuelLogs.filter(f => f.vehicleId === v.id).reduce((s, f) => s + Number(f.cost), 0);
         return { label: v.plate, val: sum };
@@ -1242,7 +1428,6 @@
         }
       });
 
-      // 3. Gráfico Estado Órdenes de Trabajo
       const statuses = ['Pendiente', 'En Progreso', 'Completada', 'Cancelada'];
       const woCounts = statuses.map(st => state.workOrders.filter(w => w.status === st).length);
 
@@ -1270,16 +1455,16 @@
     // ============================================================================
     // 2. MÓDULO: INVENTARIO Y MOVIMIENTOS DE MATERIALES
     // ============================================================================
-    let invTab = 'catalog'; // 'catalog' | 'movements' | 'assignments'
+    let invTab = 'catalog';
     let invFilter = '';
-    let invSortBy = 'code_asc'; // 'code_asc' | 'entry_desc' | 'entry_asc' | 'az' | 'za' | 'price_desc' | 'price_asc'
+    let invSortBy = 'code_asc';
     let movTypeFilter = 'ALL';
     let assignmentStaffFilter = 'ALL';
 
     function getStaffAssignedSummary() {
       const grouped = {};
       (state.staffAssignments || []).forEach(a => {
-        if (!a || Number(a.qty || 0) <= 0) return;
+        if (!a || Number(a.qty || 0) === 0) return;
         const key = `${a.staffId}__${a.materialId}`;
         if (!grouped[key]) {
           grouped[key] = {
@@ -1301,32 +1486,8 @@
       });
 
       return Object.values(grouped)
-        .filter(item => item.qty > 0)
+        .filter(item => item.qty > 0.0001)
         .sort((a, b) => getStaffName(a.staffId).localeCompare(getStaffName(b.staffId), 'es', { sensitivity: 'base' }));
-    }
-
-    function exportAssignmentsToExcel() {
-      const rows = [['Empleado', 'Código Empleado', 'Departamento', 'Código Material', 'Material', 'Cantidad Asignada', 'Unidad', 'Última Fecha', 'Facturas', 'Notas']];
-      getStaffAssignedSummary().forEach(item => {
-        const emp = state.staff.find(s => s.id === item.staffId);
-        const mat = state.materials.find(m => m.id === item.materialId);
-        rows.push([
-          getStaffName(item.staffId),
-          emp ? emp.code : '',
-          emp ? emp.department : '',
-          mat ? mat.code : '',
-          mat ? mat.name : 'Material eliminado',
-          item.qty,
-          mat ? mat.unit : '',
-          item.lastDate,
-          Array.from(item.invoices).join(', ') || '-',
-          item.notes.slice(-1)[0] || ''
-        ]);
-      });
-      downloadExcelCSV(rows, `Inventario_Asignado_Personal_${TODAY}.csv`);
-      logAudit('Inventario', 'Exportó inventario asignado a trabajadores a Excel (.csv)');
-      saveState();
-      showToast('Asignaciones a personal exportadas a Excel');
     }
 
     function downloadExcelCSV(rows, filename) {
@@ -1366,6 +1527,55 @@
       logAudit('Inventario', 'Exportó todo el inventario a Excel (.csv)');
       saveState();
       showToast('Inventario completo exportado a Excel');
+    }
+
+    function exportSingleMaterialToExcel(matId) {
+      const m = state.materials.find(x => x.id === matId);
+      if (!m) return;
+      const st = getMaterialStatus(m);
+      const rows = [
+        ['Campo', 'Detalle'],
+        ['Código', m.code],
+        ['Material', m.name],
+        ['Categoría', m.category],
+        ['Factura', m.invoiceNumber || 'Sin factura'],
+        ['Stock Actual', m.stock],
+        ['Unidad', m.unit],
+        ['Stock Mínimo', m.minStock],
+        ['Costo Unitario', Number(m.unitCost || 0).toFixed(2)],
+        ['Valor Total', Number((m.stock || 0) * (m.unitCost || 0)).toFixed(2)],
+        ['Estado', st.label],
+        ['Ubicación', m.location || 'General']
+      ];
+      const safeCode = (m.code || 'Material').replace(/[^a-zA-Z0-9_-]/g, '_');
+      downloadExcelCSV(rows, `Inventario_${safeCode}_${TODAY}.csv`);
+      logAudit('Inventario', `Exportó material ${m.code} a Excel (.csv)`);
+      saveState();
+      showToast(`Material ${m.code} exportado a Excel`);
+    }
+
+    function exportAssignmentsToExcel() {
+      const rows = [['Empleado', 'Código Empleado', 'Departamento', 'Código Material', 'Material', 'Cantidad Asignada', 'Unidad', 'Última Fecha', 'Facturas', 'Notas']];
+      getStaffAssignedSummary().forEach(item => {
+        const emp = state.staff.find(s => s.id === item.staffId);
+        const mat = state.materials.find(m => m.id === item.materialId);
+        rows.push([
+          getStaffName(item.staffId),
+          emp ? emp.code : '',
+          emp ? emp.department : '',
+          mat ? mat.code : '',
+          mat ? mat.name : 'Material eliminado',
+          item.qty,
+          mat ? mat.unit : '',
+          item.lastDate,
+          Array.from(item.invoices).join(', ') || '-',
+          item.notes.slice(-1)[0] || ''
+        ]);
+      });
+      downloadExcelCSV(rows, `Inventario_Asignado_Personal_${TODAY}.csv`);
+      logAudit('Inventario', 'Exportó inventario asignado a trabajadores a Excel (.csv)');
+      saveState();
+      showToast('Asignaciones a personal exportadas a Excel');
     }
 
     function getMaterialEntryDate(mat) {
@@ -1486,54 +1696,10 @@
       }
     }
 
-    function exportSingleMaterialToExcel(matId) {
-      const m = state.materials.find(x => x.id === matId);
-      if (!m) return;
-      const st = getMaterialStatus(m);
-      const rows = [
-        ['Campo', 'Detalle'],
-        ['Código', m.code],
-        ['Material', m.name],
-        ['Categoría', m.category],
-        ['Factura', m.invoiceNumber || 'Sin factura'],
-        ['Stock Actual', m.stock],
-        ['Unidad', m.unit],
-        ['Stock Mínimo', m.minStock],
-        ['Costo Unitario', Number(m.unitCost || 0).toFixed(2)],
-        ['Valor Total', Number((m.stock || 0) * (m.unitCost || 0)).toFixed(2)],
-        ['Estado', st.label],
-        ['Ubicación', m.location || 'General'],
-        [],
-        ['Historial de Movimientos del Material'],
-        ['Fecha', 'Tipo', 'Cantidad', 'Factura', 'Referencia', 'Responsable', 'Notas']
-      ];
-
-      state.movements
-        .filter(mov => mov.materialId === m.id)
-        .forEach(mov => {
-          rows.push([
-            mov.date,
-            mov.type,
-            mov.qty,
-            mov.invoiceNumber || m.invoiceNumber || 'Sin factura',
-            `${mov.referenceType || ''} ${mov.referenceId || ''}`.trim(),
-            getStaffName(mov.responsibleId),
-            mov.notes || ''
-          ]);
-        });
-
-      const safeCode = (m.code || 'Material').replace(/[^a-zA-Z0-9_-]/g, '_');
-      downloadExcelCSV(rows, `Inventario_${safeCode}_${TODAY}.csv`);
-      logAudit('Inventario', `Exportó material ${m.code} a Excel (.csv)`);
-      saveState();
-      showToast(`Material ${m.code} exportado a Excel`);
-    }
-
     function renderInventory() {
       const main = document.getElementById('main-content');
       const filteredMats = getFilteredMaterialsList();
       const invTotals = getInventoryTotalsSummary(state.materials);
-
       const filteredMovs = state.movements.filter(m => movTypeFilter === 'ALL' || m.type === movTypeFilter);
       const assignedSummary = getStaffAssignedSummary().filter(item =>
         assignmentStaffFilter === 'ALL' || item.staffId === assignmentStaffFilter
@@ -1542,7 +1708,6 @@
 
       main.innerHTML = `
         <div class="fade-in space-y-6">
-          <!-- Encabezado -->
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 class="text-2xl font-bold tracking-tight">Inventario y Movimientos</h1>
@@ -1556,7 +1721,6 @@
             </div>
           </div>
 
-          <!-- Tabs Inventario -->
           <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
             <button onclick="invTab='catalog'; renderInventory()" class="px-4 py-2.5 text-sm font-semibold border-b-2 whitespace-nowrap transition ${invTab === 'catalog' ? 'border-brand-500 text-brand-500' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'}">
               Catálogo de Materiales (${state.materials.length})
@@ -1569,7 +1733,6 @@
             </button>
           </div>
 
-          <!-- Contador General de Todo el Inventario -->
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
             <div class="bg-white dark:bg-slate-900 px-4 py-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
               <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Materiales (SKU)</span>
@@ -1590,7 +1753,6 @@
           </div>
 
           ${invTab === 'catalog' ? `
-            <!-- Barra de Búsqueda y Ordenamiento -->
             <div class="flex flex-col sm:flex-row gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
               <input type="text" value="${invFilter.replace(/"/g, '&quot;')}" oninput="handleInventoryFilterInput(this.value)" placeholder="Filtrar por código, nombre, categoría o factura..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-brand-500" />
               <div class="flex items-center gap-2 shrink-0">
@@ -1607,7 +1769,6 @@
               </div>
             </div>
 
-            <!-- Catálogo en Lista Vertical -->
             <div id="inv-catalog-cards-grid" class="grid grid-cols-1 gap-3.5">
               ${renderInventoryCatalogCards(filteredMats)}
             </div>
@@ -1643,9 +1804,7 @@
                   <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                     ${assignedSummary.length === 0 ? `
                       <tr>
-                        <td colspan="7" class="px-5 py-8 text-center text-sm text-slate-500">
-                          No hay inventario asignado para el filtro seleccionado.
-                        </td>
+                        <td colspan="7" class="px-5 py-8 text-center text-sm text-slate-500">No hay inventario asignado para el filtro seleccionado.</td>
                       </tr>
                     ` : assignedSummary.map(item => {
                       const mat = state.materials.find(m => m.id === item.materialId);
@@ -1661,10 +1820,10 @@
                           <td class="px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap">${item.lastDate || '-'}</td>
                           <td class="px-5 py-3.5 text-right font-bold text-brand-500">${item.qty} <span class="text-xs font-normal text-slate-400">${mat ? mat.unit : ''}</span></td>
                           <td class="px-5 py-3.5 text-xs text-slate-500">${item.notes.slice(-1)[0] || '-'}</td>
-                      <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                        ${can('inventory', 'edit') ? `<button id="btn-return-${item.staffId}-${item.materialId}" onclick="openReturnAssignmentModal('${item.staffId}', '${item.materialId}', ${item.qty})" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white transition">Devolver / Descargar</button>` : ''}
-                      </td>
-                    </tr>
+                          <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                            ${can('inventory', 'edit') ? `<button id="btn-return-${item.staffId}-${item.materialId}" onclick="openReturnAssignmentModal('${item.staffId}', '${item.materialId}', ${item.qty})" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-600 hover:text-white transition">Devolver / Descargar</button>` : ''}
+                          </td>
+                        </tr>
                       `;
                     }).join('')}
                   </tbody>
@@ -1672,7 +1831,6 @@
               </div>
             </div>
           ` : `
-            <!-- Filtro Historial Movimientos -->
             <div class="flex flex-wrap gap-2">
               ${['ALL', 'Entrada', 'Salida'].map(t => `
                 <button onclick="movTypeFilter='${t}'; renderInventory()" class="px-3.5 py-1.5 text-xs font-semibold rounded-xl border transition ${movTypeFilter === t ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}">
@@ -1681,7 +1839,6 @@
               `).join('')}
             </div>
 
-            <!-- Tabla Movimientos -->
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
               <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
@@ -1756,7 +1913,7 @@
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div>
               <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Unidad *</label>
-              <input required name="unit" value="${mat ? (mat.unit || 'Unidad') : 'Unidad'}" placeholder="Ej. Unidad, Galón" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-brand-500" />
+              <input required name="unit" value="${mat ? (mat.unit || 'Unidad') : 'Unidad'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-brand-500" />
             </div>
             <div>
               <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Stock Inicial *</label>
@@ -2192,20 +2349,8 @@
       logAudit('Inventario', `${actionType === 'return' ? 'Devolvió' : 'Descargó como consumido'} ${qty} de ${mat ? mat.code : materialId} de ${getStaffName(staffId)}`);
       saveState();
       closeModal();
-
-      const remainingQty = Math.round((maxQty - qty) * 10000) / 10000;
-      const actionBtn = document.getElementById(`btn-return-${staffId}-${materialId}`);
-      const rowEl = actionBtn ? actionBtn.closest('tr') : null;
-
-      if (remainingQty <= 0) {
-        if (rowEl) rowEl.remove();
-        renderSidebar();
-        showToast('Material devuelto/descargado por completo y retirado de la lista');
-        return;
-      }
-
       renderApp();
-      showToast(`Asignación actualizada (quedan ${remainingQty})`);
+      showToast('Asignación actualizada');
     }
 
     // ============================================================================
@@ -2220,7 +2365,6 @@
         const matchesStatus = poStatusFilter === 'ALL' || p.status === poStatusFilter;
         if (!matchesStatus) return false;
         if (!q) return true;
-
         const itemsMatch = (p.items || []).some(it => getMaterialName(it.materialId).toLowerCase().includes(q));
         return (
           (p.id || '').toLowerCase().includes(q) ||
@@ -2320,7 +2464,6 @@
             </div>
           </div>
 
-          <!-- Buscador y Filtros de Estado -->
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
             <input type="text" value="${poSearchQuery.replace(/"/g, '&quot;')}" oninput="handlePurchaseSearchInput(this.value)" placeholder="Buscar por N° orden, proveedor, factura o material..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-brand-500" />
             <div class="flex flex-wrap gap-2">
@@ -2483,11 +2626,7 @@
           logAudit('Inventario', `Creó material ${newCode} (${newName}) desde orden de compra`);
         }
 
-        items.push({
-          materialId: mId,
-          qty,
-          unitCost
-        });
+        items.push({ materialId: mId, qty, unitCost });
       }
 
       const total = items.reduce((s, it) => s + (it.qty * it.unitCost), 0);
@@ -2527,7 +2666,7 @@
         const mat = state.materials.find(m => m.id === item.materialId);
         if (mat) {
           mat.stock += item.qty;
-          mat.unitCost = item.unitCost; // Actualiza último costo
+          mat.unitCost = item.unitCost;
           if (po.invoiceNumber) {
             mat.invoiceNumber = po.invoiceNumber;
           }
@@ -2549,6 +2688,7 @@
 
       logAudit('Compras', `Recibió ${po.id} e ingresó ${po.items.length} ítem(s) al inventario`);
       saveState();
+      closeModal();
       renderApp();
       showToast(`¡${po.id} recibida! Stock actualizado en inventario`);
     }
@@ -2566,18 +2706,14 @@
     // ============================================================================
     // 4. MÓDULO: FLOTA DE VEHÍCULOS, KILOMETRAJE Y COMBUSTIBLE
     // ============================================================================
-    let fleetTab = 'vehicles'; // 'vehicles' | 'fuel' | 'mileage'
+    let fleetTab = 'vehicles';
 
     function getVehicleServiceAlert(currentMileage, targetKm, targetDate) {
       const hasKm = targetKm !== undefined && targetKm !== null && targetKm !== '' && Number(targetKm) > 0;
       const hasDate = targetDate && String(targetDate).trim() !== '';
 
       if (!hasKm && !hasDate) {
-        return {
-          status: 'Sin programar',
-          badge: 'bg-slate-500/15 text-slate-500',
-          detail: 'Sin fecha ni km programado'
-        };
+        return { status: 'Sin programar', badge: 'bg-slate-500/15 text-slate-500', detail: 'Sin fecha ni km programado' };
       }
 
       const kmVal = hasKm ? Number(targetKm) : null;
@@ -2600,24 +2736,12 @@
       const detail = [kmText, dateText].filter(Boolean).join(' • ');
 
       if (isKmOverdue || isDateOverdue) {
-        return {
-          status: 'Vencido / Toca Ya',
-          badge: 'bg-rose-500/15 text-rose-500 border border-rose-500/30',
-          detail
-        };
+        return { status: 'Vencido / Toca Ya', badge: 'bg-rose-500/15 text-rose-500 border border-rose-500/30', detail };
       }
       if (isKmSoon || isDateSoon) {
-        return {
-          status: 'Próximo',
-          badge: 'bg-amber-500/15 text-amber-500 border border-amber-500/30',
-          detail
-        };
+        return { status: 'Próximo', badge: 'bg-amber-500/15 text-amber-500 border border-amber-500/30', detail };
       }
-      return {
-        status: 'Al día',
-        badge: 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30',
-        detail
-      };
+      return { status: 'Al día', badge: 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30', detail };
     }
 
     function renderFleet() {
@@ -2638,7 +2762,6 @@
             </div>
           </div>
 
-          <!-- Tabs Flota -->
           <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
             <button onclick="fleetTab='vehicles'; renderFleet()" class="px-4 py-2.5 text-sm font-semibold border-b-2 whitespace-nowrap transition ${fleetTab === 'vehicles' ? 'border-brand-500 text-brand-500' : 'border-transparent text-slate-500'}">
               Unidades (${state.vehicles.length})
@@ -2677,7 +2800,6 @@
                         </div>
                       </div>
 
-                      <!-- Próximo Cambio de Aceite y Próximo Mantenimiento -->
                       <div class="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/60 space-y-2.5 text-xs">
                         <div>
                           <div class="flex items-center justify-between gap-2">
@@ -2735,23 +2857,23 @@
                     ` : state.fuelLogs.map(f => {
                       const galVal = Number(f.gallons ?? f.liters ?? 0);
                       return `
-                      <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td class="px-5 py-3.5 text-xs text-slate-500">${f.date}</td>
-                        <td class="px-5 py-3.5 font-semibold">${getVehicleLabel(f.vehicleId)}</td>
-                        <td class="px-5 py-3.5 text-right font-mono text-xs">${fmtNum(f.odometer)} km</td>
-                        <td class="px-5 py-3.5 text-right">${galVal.toFixed(2)} gal</td>
-                        <td class="px-5 py-3.5 text-right font-bold">${fmtMoney(f.cost)}</td>
-                        <td class="px-5 py-3.5 text-right">
-                          ${f.efficiency > 0 ? `<span class="px-2 py-0.5 text-xs font-semibold rounded-md bg-emerald-500/15 text-emerald-500">${Number(f.efficiency).toFixed(2)} km/gal</span>` : '<span class="text-xs text-slate-400">Base</span>'}
-                        </td>
-                        <td class="px-5 py-3.5 text-xs">
-                          <span class="font-semibold text-brand-500">${f.workOrderId || 'General'}</span> • ${getStaffName(f.driverId)}
-                        </td>
-                        <td class="px-5 py-3.5 text-right whitespace-nowrap">
-                          ${can('fleet', 'delete') ? `<button onclick="deleteFuelLog('${f.id}')" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-600 hover:text-white transition">Eliminar</button>` : '<span class="text-xs text-slate-400">-</span>'}
-                        </td>
-                      </tr>
-                    `;
+                        <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td class="px-5 py-3.5 text-xs text-slate-500">${f.date}</td>
+                          <td class="px-5 py-3.5 font-semibold">${getVehicleLabel(f.vehicleId)}</td>
+                          <td class="px-5 py-3.5 text-right font-mono text-xs">${fmtNum(f.odometer)} km</td>
+                          <td class="px-5 py-3.5 text-right">${galVal.toFixed(2)} gal</td>
+                          <td class="px-5 py-3.5 text-right font-bold">${fmtMoney(f.cost)}</td>
+                          <td class="px-5 py-3.5 text-right">
+                            ${f.efficiency > 0 ? `<span class="px-2 py-0.5 text-xs font-semibold rounded-md bg-emerald-500/15 text-emerald-500">${Number(f.efficiency).toFixed(2)} km/gal</span>` : '<span class="text-xs text-slate-400">Base</span>'}
+                          </td>
+                          <td class="px-5 py-3.5 text-xs">
+                            <span class="font-semibold text-brand-500">${f.workOrderId || 'General'}</span> • ${getStaffName(f.driverId)}
+                          </td>
+                          <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                            ${can('fleet', 'delete') ? `<button onclick="deleteFuelLog('${f.id}')" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-600 hover:text-white transition">Eliminar</button>` : '<span class="text-xs text-slate-400">-</span>'}
+                          </td>
+                        </tr>
+                      `;
                     }).join('')}
                   </tbody>
                 </table>
@@ -2763,45 +2885,27 @@
                 <table class="w-full text-left text-sm">
                   <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
                     <tr>
-                      <th class="px-5 py-3.5">Código</th>
-                      <th class="px-5 py-3.5">Nombre</th>
-                      <th class="px-5 py-3.5">Cargo / Depto</th>
-                      <th class="px-5 py-3.5">Teléfono</th>
+                      <th class="px-5 py-3.5">Fecha</th>
                       <th class="px-5 py-3.5">Vehículo</th>
-                      <th class="px-5 py-3.5">Días Planilla</th>
-                      <th class="px-5 py-3.5">Estado</th>
-                      <th class="px-5 py-3.5 text-right">Acciones</th>
+                      <th class="px-5 py-3.5">Conductor</th>
+                      <th class="px-5 py-3.5 text-right">Km Inicial</th>
+                      <th class="px-5 py-3.5 text-right">Km Final</th>
+                      <th class="px-5 py-3.5 text-right">Recorrido</th>
+                      <th class="px-5 py-3.5">OT / Motivo</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                    ${state.staff.map(s => {
-                      const daysWorked = getEmployeeDaysWorked(s.id);
-                      return `
+                    ${state.mileageLogs.map(m => `
                       <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td class="px-5 py-3.5 font-mono text-xs font-bold text-brand-500">${s.code}</td>
-                        <td class="px-5 py-3.5 font-semibold">${s.name}</td>
-                        <td class="px-5 py-3.5">
-                          <p class="font-medium">${s.role}</p>
-                          <p class="text-xs text-slate-500">${s.department}</p>
-                        </td>
-                        <td class="px-5 py-3.5 text-xs text-slate-500">${s.phone}</td>
-                        <td class="px-5 py-3.5 text-xs">${s.vehicleId ? getVehicleLabel(s.vehicleId) : '<span class="text-slate-400">Ninguno</span>'}</td>
-                        <td class="px-5 py-3.5">
-                          <div class="flex items-center gap-1.5">
-                            <span class="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-500/15 text-emerald-500">${daysWorked} días</span>
-                            ${can('staff', 'edit') ? `<button onclick="openDaysWorkedModal('${s.id}', ${daysWorked})" title="Ajustar días trabajados" class="px-2 py-1 text-[11px] font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-500 hover:text-white transition">Días</button>` : ''}
-                          </div>
-                        </td>
-                        <td class="px-5 py-3.5">
-                          <span class="px-2.5 py-0.5 text-xs font-semibold rounded-lg ${s.status === 'Activo' ? 'bg-emerald-500/15 text-emerald-500' : 'bg-slate-500/15 text-slate-500'}">${s.status}</span>
-                        </td>
-                        <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1">
-                          ${can('staff', 'edit') ? `<button onclick="openStaffModal('${s.id}')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-500 hover:text-white transition">Editar</button>` : ''}
-                          ${can('staff', 'delete') ? `<button onclick="deleteStaffMember('${s.id}')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white transition">Quitar</button>` : ''}
-                        </td>
+                        <td class="px-5 py-3.5 text-xs text-slate-500">${m.date}</td>
+                        <td class="px-5 py-3.5 font-semibold">${getVehicleLabel(m.vehicleId)}</td>
+                        <td class="px-5 py-3.5">${getStaffName(m.driverId)}</td>
+                        <td class="px-5 py-3.5 text-right font-mono text-xs">${fmtNum(m.startKm)}</td>
+                        <td class="px-5 py-3.5 text-right font-mono text-xs">${fmtNum(m.endKm)}</td>
+                        <td class="px-5 py-3.5 text-right font-bold text-emerald-500">+${fmtNum(m.distance)} km</td>
+                        <td class="px-5 py-3.5 text-xs"><span class="font-semibold text-brand-500">${m.workOrderId || 'Ruta'}</span>: ${m.purpose}</td>
                       </tr>
-                    `;
-                    }).join('')}
+                    `).join('')}
                   </tbody>
                 </table>
               </div>
@@ -3041,6 +3145,125 @@
       showToast('Bitácora de kilometraje registrada');
     }
 
+    function openFuelModal() {
+      openModal('Registrar Carga de Combustible (Galones)', `
+        <form onsubmit="saveFuelLog(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Vehículo *</label>
+              <select name="vehicleId" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
+                ${state.vehicles.map(v => `<option value="${v.id}">${v.plate} — ${v.brandModel} (${fmtNum(v.mileage)} km)</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Fecha *</label>
+              <input type="date" name="date" required value="${TODAY}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Conductor *</label>
+              <select name="driverId" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
+                ${state.staff.filter(s => s.status === 'Activo').map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Odómetro Actual *</label>
+              <input type="number" name="odometer" required placeholder="Km" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Galones *</label>
+              <input type="number" step="0.01" min="0.1" name="gallons" required placeholder="0.0" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Costo Total *</label>
+              <input type="number" step="0.01" min="0.01" name="cost" required placeholder="0.00" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Estación de Servicio</label>
+              <input name="station" placeholder="Ej. Puma, Texaco, Uno" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Vincular a Orden de Trabajo</label>
+              <select name="workOrderId" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
+                <option value="">Sin vincular a OT</option>
+                ${state.workOrders.map(w => `<option value="${w.id}">${w.id} — ${w.title}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800">Cancelar</button>
+            <button type="submit" class="px-5 py-2 text-sm font-semibold rounded-xl bg-sky-600 text-white">Guardar Carga</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveFuelLog(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const vehicleId = fd.get('vehicleId');
+      const odometer = parseInt(fd.get('odometer'));
+      const gallons = parseFloat(fd.get('gallons'));
+      const cost = parseFloat(fd.get('cost'));
+      const veh = state.vehicles.find(v => v.id === vehicleId);
+
+      const prevLogs = state.fuelLogs.filter(f => f.vehicleId === vehicleId);
+      let efficiency = 0;
+      if (prevLogs.length > 0 && odometer > prevLogs[0].odometer && gallons > 0) {
+        efficiency = (odometer - prevLogs[0].odometer) / gallons;
+      }
+
+      if (veh && odometer > veh.mileage) {
+        veh.mileage = odometer;
+      }
+
+      state.fuelLogs.unshift({
+        id: 'fuel-' + Date.now(),
+        date: fd.get('date'),
+        vehicleId,
+        driverId: fd.get('driverId'),
+        workOrderId: fd.get('workOrderId'),
+        odometer,
+        gallons,
+        cost,
+        station: fd.get('station').trim(),
+        efficiency
+      });
+
+      logAudit('Flota', `Registró carga de ${gallons} gal (${fmtMoney(cost)}) en ${veh?.plate}`);
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('Carga de combustible registrada y odómetro actualizado');
+    }
+
+    // ============================================================================
+    // 5. MÓDULO: PERSONAL Y ASISTENCIA
+    // ============================================================================
+    let staffTab = 'directory';
+    let attendanceDate = TODAY;
+
+    function getDefaultWeekStartDate(refDateStr = TODAY) {
+      const base = new Date(`${refDateStr}T00:00:00`);
+      if (Number.isNaN(base.getTime())) return TODAY;
+      const dayOfWeek = base.getDay();
+      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      base.setDate(base.getDate() + diffToMonday);
+      return base.toISOString().split('T')[0];
+    }
+
+    let payrollStartDate = getDefaultWeekStartDate(TODAY);
+    let payrollEndDate = TODAY;
+
+    function setPayrollCurrentWeek() {
+      payrollStartDate = getDefaultWeekStartDate(TODAY);
+      payrollEndDate = TODAY;
+      renderStaff();
+    }
+
     function getEmployeeDaysWorked(staffId) {
       const emp = state.staff.find(x => x.id === staffId);
       const manualAdj = Number(emp && emp.manualDaysAdjustment ? emp.manualDaysAdjustment : 0);
@@ -3107,230 +3330,6 @@
       showToast('Empleado quitado correctamente', 'warning');
     }
 
-    function markAttendance(staffId, status) {
-      let rec = state.attendance.find(a => a.date === attendanceDate && a.staffId === staffId);
-      const nowTime = new Date().toTimeString().slice(0, 5);
-      if (!rec) {
-        rec = { id: 'att-' + Date.now(), date: attendanceDate, staffId, status, checkIn: (status === 'Presente' || status === 'Tarde') ? nowTime : '', checkOut: '', notes: '' };
-        state.attendance.push(rec);
-      } else {
-        rec.status = status;
-        if ((status === 'Presente' || status === 'Tarde') && !rec.checkIn) rec.checkIn = nowTime;
-      }
-      saveState();
-      renderApp();
-      showToast(`Asistencia actualizada: ${getStaffName(staffId)} → ${status}`);
-    }
-
-    function updateAttendanceField(staffId, field, value) {
-      let rec = state.attendance.find(a => a.date === attendanceDate && a.staffId === staffId);
-      if (!rec) {
-        rec = { id: 'att-' + Date.now(), date: attendanceDate, staffId, status: 'Presente', checkIn: '', checkOut: '', notes: '' };
-        state.attendance.push(rec);
-      }
-      rec[field] = value;
-      saveState();
-    }
-
-    function openStaffModal(staffId = null) {
-      const s = staffId ? state.staff.find(x => x.id === staffId) : null;
-      openModal(s ? `Editar Colaborador (${s.code})` : 'Registrar Nuevo Colaborador', `
-        <form onsubmit="saveStaffMember(event, '${staffId || ''}')" class="space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Código *</label>
-              <input required name="code" value="${s ? s.code : 'EMP-0' + (state.staff.length + 1)}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Estado *</label>
-              <select name="status" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
-                <option value="Activo" ${s && s.status === 'Activo' ? 'selected' : ''}>Activo</option>
-                <option value="Inactivo" ${s && s.status === 'Inactivo' ? 'selected' : ''}>Inactivo</option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Nombre Completo *</label>
-            <input required name="name" value="${s ? s.name : ''}" placeholder="Ej. Ana María López" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Cargo *</label>
-              <input required name="role" value="${s ? s.role : ''}" placeholder="Ej. Técnico Operativo" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Departamento *</label>
-              <input required name="department" value="${s ? s.department : ''}" placeholder="Ej. Operaciones, Logística" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
-            </div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Teléfono</label>
-              <input name="phone" value="${s ? s.phone : ''}" placeholder="+504 0000-0000" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Vehículo Asignado</label>
-              <select name="vehicleId" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
-                <option value="">Sin vehículo asignado</option>
-                ${state.vehicles.map(v => `<option value="${v.id}" ${s && s.vehicleId === v.id ? 'selected' : ''}>${v.plate} — ${v.brandModel}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-          <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800">Cancelar</button>
-            <button type="submit" class="px-5 py-2 text-sm font-semibold rounded-xl bg-brand-600 text-white">Guardar Colaborador</button>
-          </div>
-        </form>
-      `);
-    }
-
-    function openFuelModal() {
-      openModal('Registrar Carga de Combustible (Galones)', `
-        <form onsubmit="saveFuelLog(event)" class="space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Vehículo *</label>
-              <select name="vehicleId" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
-                ${state.vehicles.map(v => `<option value="${v.id}">${v.plate} — ${v.brandModel} (${fmtNum(v.mileage)} km)</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Fecha *</label>
-              <input type="date" name="date" required value="${TODAY}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Conductor *</label>
-              <select name="driverId" required class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
-                ${state.staff.filter(s => s.status === 'Activo').map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Odómetro Actual *</label>
-              <input type="number" name="odometer" required placeholder="Km" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Galones *</label>
-              <input type="number" step="0.01" min="0.1" name="gallons" required placeholder="0.0" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Costo Total *</label>
-              <input type="number" step="0.01" min="0.01" name="cost" required placeholder="0.00" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
-            </div>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Estación de Servicio</label>
-              <input name="station" placeholder="Ej. Puma, Texaco, Uno" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Vincular a Orden de Trabajo</label>
-              <select name="workOrderId" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
-                <option value="">Sin vincular a OT</option>
-                ${state.workOrders.map(w => `<option value="${w.id}">${w.id} — ${w.title}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-          <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800">Cancelar</button>
-            <button type="submit" class="px-5 py-2 text-sm font-semibold rounded-xl bg-sky-600 text-white">Guardar Carga</button>
-          </div>
-        </form>
-      `);
-    }
-
-    function saveFuelLog(e) {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const vehicleId = fd.get('vehicleId');
-      const odometer = parseInt(fd.get('odometer'));
-      const gallons = parseFloat(fd.get('gallons'));
-      const cost = parseFloat(fd.get('cost'));
-      const veh = state.vehicles.find(v => v.id === vehicleId);
-
-      // Calcular rendimiento (km/gal) respecto a la carga anterior
-      const prevLogs = state.fuelLogs.filter(f => f.vehicleId === vehicleId);
-      let efficiency = 0;
-      if (prevLogs.length > 0 && odometer > prevLogs[0].odometer && gallons > 0) {
-        efficiency = (odometer - prevLogs[0].odometer) / gallons;
-      }
-
-      if (veh && odometer > veh.mileage) {
-        veh.mileage = odometer;
-      }
-
-      state.fuelLogs.unshift({
-        id: 'fuel-' + Date.now(),
-        date: fd.get('date'),
-        vehicleId,
-        driverId: fd.get('driverId'),
-        workOrderId: fd.get('workOrderId'),
-        odometer,
-        gallons,
-        cost,
-        station: fd.get('station').trim(),
-        efficiency
-      });
-
-      logAudit('Flota', `Registró carga de ${gallons} gal (${fmtMoney(cost)}) en ${veh?.plate}`);
-      saveState();
-      closeModal();
-      renderApp();
-      showToast('Carga de combustible registrada y odómetro actualizado');
-    }
-
-    function saveStaffMember(e, staffId) {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      const data = {
-        code: fd.get('code').trim(),
-        name: fd.get('name').trim(),
-        role: fd.get('role').trim(),
-        department: fd.get('department').trim(),
-        phone: fd.get('phone').trim(),
-        vehicleId: fd.get('vehicleId'),
-        status: fd.get('status')
-      };
-
-      if (staffId) {
-        const idx = state.staff.findIndex(x => x.id === staffId);
-        state.staff[idx] = { ...state.staff[idx], ...data };
-        logAudit('Personal', `Actualizó ficha de ${data.name}`);
-      } else {
-        state.staff.push({ id: 'emp-' + Date.now(), ...data });
-        logAudit('Personal', `Registró nuevo empleado ${data.name}`);
-      }
-      saveState();
-      closeModal();
-      renderApp();
-      showToast('Colaborador guardado correctamente');
-    }
-
-    // ============================================================================
-    // 5. MÓDULO: PERSONAL Y ASISTENCIA
-    // ============================================================================
-    let staffTab = 'directory'; // 'directory' | 'attendance' | 'payroll'
-    let attendanceDate = TODAY;
-
-    function getDefaultWeekStartDate(refDateStr = TODAY) {
-      const base = new Date(`${refDateStr}T00:00:00`);
-      if (Number.isNaN(base.getTime())) return TODAY;
-      const dayOfWeek = base.getDay(); // 0=Dom, 1=Lun ...
-      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-      base.setDate(base.getDate() + diffToMonday);
-      return base.toISOString().split('T')[0];
-    }
-
-    let payrollStartDate = getDefaultWeekStartDate(TODAY);
-    let payrollEndDate = TODAY;
-
-    function setPayrollCurrentWeek() {
-      payrollStartDate = getDefaultWeekStartDate(TODAY);
-      payrollEndDate = TODAY;
-      renderStaff();
-    }
-
     function getPayrollRowsForRange(startStr, endStr) {
       const start = startStr || payrollStartDate;
       const end = endStr || payrollEndDate;
@@ -3370,34 +3369,16 @@
       const start = payrollStartDate <= payrollEndDate ? payrollStartDate : payrollEndDate;
       const end = payrollStartDate <= payrollEndDate ? payrollEndDate : payrollStartDate;
       const rows = [[
-        'Código',
-        'Trabajador',
-        'Cargo',
-        'Departamento',
-        'Estado Empleado',
-        'Desde',
-        'Hasta',
-        'Días Trabajados',
-        'Presentes',
-        'Tardanzas',
-        'Permisos/Vacaciones',
-        'Fechas Trabajadas'
+        'Código', 'Trabajador', 'Cargo', 'Departamento', 'Estado Empleado',
+        'Desde', 'Hasta', 'Días Trabajados', 'Presentes', 'Tardanzas',
+        'Permisos/Vacaciones', 'Fechas Trabajadas'
       ]];
 
       getPayrollRowsForRange(start, end).forEach(r => {
         rows.push([
-          r.code,
-          r.name,
-          r.role,
-          r.department,
-          r.status,
-          start,
-          end,
-          r.workedDays,
-          r.presentDays,
-          r.lateDays,
-          r.leaveDays,
-          r.workedDates.join(', ') || 'Sin días registrados'
+          r.code, r.name, r.role, r.department, r.status,
+          start, end, r.workedDays, r.presentDays, r.lateDays,
+          r.leaveDays, r.workedDates.join(', ') || 'Sin días registrados'
         ]);
       });
 
@@ -3554,7 +3535,6 @@
               </div>
             </div>
           ` : `
-            <!-- Panel de Selección de Rango (Semana / Fechas) -->
             <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div class="flex flex-wrap items-center gap-3">
                 <div class="flex items-center gap-2">
@@ -3627,364 +3607,427 @@
       `;
     }
 
-    // ============================================================================
-    // 6. MÓDULO: ÓRDENES DE TRABAJO (NÚCLEO INTERCONECTADO)
-    // ============================================================================
-    function renderWorkOrders() {
-      const main = document.getElementById('main-content');
-      main.innerHTML = `
-        <div class="fade-in space-y-6">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h1 class="text-2xl font-bold tracking-tight">Órdenes de Trabajo (OT)</h1>
-              <p class="text-sm text-slate-500 dark:text-slate-400">Centro operativo interconectado: asigna personal, vehículos y consume materiales automáticamente del stock.</p>
-            </div>
-            ${can('workorders', 'create') ? `<button onclick="openWorkOrderModal()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl shadow-sm transition">+ Nueva Orden de Trabajo</button>` : ''}
-          </div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            ${state.workOrders.map(wo => {
-              const costs = calculateWorkOrderTotalCost(wo);
-              const prioColor = wo.priority === 'Urgente' ? 'bg-rose-500/15 text-rose-500' : wo.priority === 'Alta' ? 'bg-amber-500/15 text-amber-500' : 'bg-sky-500/15 text-sky-500';
-              const stColor = wo.status === 'Completada' ? 'bg-emerald-500/15 text-emerald-500' : wo.status === 'En Progreso' ? 'bg-brand-500/15 text-brand-500' : wo.status === 'Cancelada' ? 'bg-rose-500/15 text-rose-500' : 'bg-amber-500/15 text-amber-500';
-
-              return `
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between gap-4 shadow-xs">
-                  <div class="space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <div class="flex items-center gap-2">
-                        <span class="font-mono text-xs font-bold text-brand-500">${wo.id}</span>
-                        <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${prioColor}">${wo.priority}</span>
-                        <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md ${stColor}">${wo.status}</span>
-                      </div>
-                      <span class="text-xs text-slate-500">${wo.startDate} → ${wo.endDate}</span>
-                    </div>
-
-                    <div>
-                      <h3 class="text-lg font-bold leading-snug">${wo.title}</h3>
-                      <p class="text-xs font-medium text-slate-500 mt-0.5">Cliente / Área: <span class="text-slate-700 dark:text-slate-300">${wo.client}</span></p>
-                      <p class="text-xs text-slate-500 mt-1.5 line-clamp-2">${wo.description || ''}</p>
-                    </div>
-
-                    <!-- Recursos Interconectados -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 text-xs">
-                      <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-                        <span class="text-slate-400 block mb-0.5">Equipo Asignado:</span>
-                        <p class="font-semibold truncate">${(wo.teamIds || []).map(id => getStaffName(id)).join(', ') || 'Sin asignar'}</p>
-                      </div>
-                      <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-                        <span class="text-slate-400 block mb-0.5">Vehículo(s) Flota:</span>
-                        <p class="font-semibold truncate">${(wo.vehicleIds || []).map(id => getVehicleLabel(id)).join(', ') || 'Ninguno'}</p>
-                      </div>
-                    </div>
-
-                    <!-- Materiales Consumidos -->
-                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-xs space-y-1.5">
-                      <div class="flex justify-between font-semibold text-slate-500">
-                        <span>Materiales Asignados (${(wo.materials || []).length})</span>
-                        <span>Costo Materiales: ${fmtMoney(costs.matCost)}</span>
-                      </div>
-                      ${(wo.materials || []).map(m => `
-                        <div class="flex justify-between text-slate-600 dark:text-slate-300">
-                          <span class="truncate pr-2">• ${getMaterialName(m.materialId)}</span>
-                          <span class="font-mono shrink-0">${m.qty} x ${fmtMoney(m.unitCost)}</span>
-                        </div>
-                      `).join('') || '<p class="text-slate-400">Sin materiales asignados</p>'}
-                    </div>
-                  </div>
-
-                  <!-- Footer OT: Costo Total y Acciones -->
-                  <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-                    <div>
-                      <span class="text-[11px] text-slate-500 block">Costo Operativo Total (Mat + Combustible)</span>
-                      <span class="text-base font-extrabold text-brand-500">${fmtMoney(costs.total)}</span>
-                    </div>
-                    <div class="flex gap-1.5">
-                      ${can('workorders', 'edit') ? `<button onclick="openWorkOrderModal('${wo.id}')" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-brand-600 hover:text-white transition">Gestionar / Editar</button>` : ''}
-                      ${can('workorders', 'delete') ? `<button onclick="deleteWorkOrder('${wo.id}')" class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white transition">✕</button>` : ''}
-                    </div>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
+    function markAttendance(staffId, status) {
+      let rec = state.attendance.find(a => a.date === attendanceDate && a.staffId === staffId);
+      const nowTime = new Date().toTimeString().slice(0, 5);
+      if (!rec) {
+        rec = { id: 'att-' + Date.now(), date: attendanceDate, staffId, status, checkIn: (status === 'Presente' || status === 'Tarde') ? nowTime : '', checkOut: '', notes: '' };
+        state.attendance.push(rec);
+      } else {
+        rec.status = status;
+        if ((status === 'Presente' || status === 'Tarde') && !rec.checkIn) rec.checkIn = nowTime;
+      }
+      saveState();
+      renderApp();
+      showToast(`Asistencia actualizada: ${getStaffName(staffId)} → ${status}`);
     }
 
-    function openWorkOrderModal(woId = null) {
-      const wo = woId ? state.workOrders.find(w => w.id === woId) : null;
-      const existingMats = wo ? wo.materials : [];
+    function updateAttendanceField(staffId, field, value) {
+      let rec = state.attendance.find(a => a.date === attendanceDate && a.staffId === staffId);
+      if (!rec) {
+        rec = { id: 'att-' + Date.now(), date: attendanceDate, staffId, status: 'Presente', checkIn: '', checkOut: '', notes: '' };
+        state.attendance.push(rec);
+      }
+      rec[field] = value;
+      saveState();
+    }
 
-      openModal(wo ? `Gestionar Orden ${wo.id}` : 'Nueva Orden de Trabajo Interconectada', `
-        <form onsubmit="saveWorkOrder(event, '${woId || ''}')" class="space-y-4">
+    function openStaffModal(staffId = null) {
+      const s = staffId ? state.staff.find(x => x.id === staffId) : null;
+      openModal(s ? `Editar Colaborador (${s.code})` : 'Registrar Nuevo Colaborador', `
+        <form onsubmit="saveStaffMember(event, '${staffId || ''}')" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Título de la Orden *</label>
-              <input required name="title" value="${wo ? wo.title : ''}" placeholder="Ej. Instalación Red Eléctrica" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Código *</label>
+              <input required name="code" value="${s ? s.code : 'EMP-0' + (state.staff.length + 1)}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Cliente / Área Destino *</label>
-              <input required name="client" value="${wo ? wo.client : ''}" placeholder="Nombre del cliente o planta" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Nombre Completo *</label>
+              <input required name="name" value="${s ? s.name : ''}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
             </div>
           </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Prioridad</label>
-              <select name="priority" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none">
-                ${['Baja', 'Media', 'Alta', 'Urgente'].map(p => `<option value="${p}" ${wo && wo.priority === p ? 'selected' : ''}>${p}</option>`).join('')}
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Cargo *</label>
+              <input required name="role" value="${s ? s.role : ''}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Departamento *</label>
+              <input required name="department" value="${s ? s.department : 'Operaciones'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Teléfono</label>
+              <input name="phone" value="${s ? s.phone : ''}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Vehículo Asignado</label>
+              <select name="vehicleId" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
+                <option value="">Ninguno</option>
+                ${state.vehicles.map(v => `<option value="${v.id}" ${s && s.vehicleId === v.id ? 'selected' : ''}>${v.plate} — ${v.brandModel}</option>`).join('')}
               </select>
             </div>
             <div>
               <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Estado</label>
-              <select name="status" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none">
-                ${['Pendiente', 'En Progreso', 'Completada', 'Cancelada'].map(st => `<option value="${st}" ${wo && wo.status === st ? 'selected' : ''}>${st}</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Fecha Inicio</label>
-              <input type="date" name="startDate" value="${wo ? wo.startDate : TODAY}" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Fecha Entrega</label>
-              <input type="date" name="endDate" value="${wo ? wo.endDate : TODAY}" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none" />
-            </div>
-          </div>
-
-          <!-- Asignación Personal y Vehículos -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Personal Asignado (Ctrl/Cmd + clic)</label>
-              <select name="teamIds" multiple class="w-full h-24 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none">
-                ${state.staff.filter(s=>s.status==='Activo').map(s => `<option value="${s.id}" ${wo && (wo.teamIds||[]).includes(s.id) ? 'selected' : ''}>${s.name} (${s.role})</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Vehículo(s) de Flota</label>
-              <select name="vehicleIds" multiple class="w-full h-24 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs outline-none">
-                ${state.vehicles.map(v => `<option value="${v.id}" ${wo && (wo.vehicleIds||[]).includes(v.id) ? 'selected' : ''}>${v.plate} — ${v.brandModel}</option>`).join('')}
+              <select name="status" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
+                <option value="Activo" ${s && s.status === 'Activo' ? 'selected' : ''}>Activo</option>
+                <option value="Inactivo" ${s && s.status === 'Inactivo' ? 'selected' : ''}>Inactivo</option>
               </select>
             </div>
           </div>
-
-          <!-- Materiales Requeridos (Descuenta Stock Automáticamente) -->
-          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
-            <div class="flex items-center justify-between mb-2">
-              <label class="text-xs font-bold uppercase text-brand-500">Materiales de Inventario (Ajusta Stock Automáticamente)</label>
-              <button type="button" onclick="addWOMaterialRow()" class="text-xs font-semibold text-brand-500 hover:underline">+ Agregar Material</button>
-            </div>
-            <div id="wo-materials-container" class="space-y-2">
-              ${existingMats.map(em => renderWOMaterialRowHTML(em.materialId, em.qty)).join('')}
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Descripción Técnica</label>
-            <textarea name="description" rows="2" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">${wo ? wo.description : ''}</textarea>
-          </div>
-
           <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
             <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800">Cancelar</button>
-            <button type="submit" class="px-5 py-2 text-sm font-semibold rounded-xl bg-brand-600 text-white">Guardar Orden de Trabajo</button>
+            <button type="submit" class="px-5 py-2 text-sm font-semibold rounded-xl bg-brand-600 text-white">Guardar Colaborador</button>
           </div>
         </form>
       `);
     }
 
-    function renderWOMaterialRowHTML(selectedId = '', qty = 1) {
-      return `
-        <div class="grid grid-cols-12 gap-2 items-center wo-mat-row">
-          <select name="woMatId[]" class="col-span-8 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none">
-            ${state.materials.map(m => `<option value="${m.id}" ${m.id === selectedId ? 'selected' : ''}>${m.code} — ${m.name} (Stock: ${m.stock})</option>`).join('')}
-          </select>
-          <input type="number" step="0.01" min="0.1" name="woMatQty[]" value="${qty}" required class="col-span-3 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none" />
-          <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-rose-500 font-bold text-center">✕</button>
-        </div>
-      `;
-    }
-
-    function addWOMaterialRow() {
-      document.getElementById('wo-materials-container').insertAdjacentHTML('beforeend', renderWOMaterialRowHTML());
-    }
-
-    function saveWorkOrder(e, woId) {
+    function saveStaffMember(e, staffId) {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const newStatus = fd.get('status');
-      const teamIds = fd.getAll('teamIds');
-      const vehicleIds = fd.getAll('vehicleIds');
-
-      const matIds = fd.getAll('woMatId[]');
-      const matQtys = fd.getAll('woMatQty[]');
-
-      // Agrupar materiales solicitados
-      const requestedMap = {};
-      matIds.forEach((id, idx) => {
-        const q = parseFloat(matQtys[idx]);
-        if (q > 0) requestedMap[id] = (requestedMap[id] || 0) + q;
-      });
-
-      const existingWO = woId ? state.workOrders.find(w => w.id === woId) : null;
-      const oldMap = {};
-      if (existingWO && existingWO.status !== 'Cancelada') {
-        (existingWO.materials || []).forEach(m => {
-          oldMap[m.materialId] = (oldMap[m.materialId] || 0) + m.qty;
-        });
-      }
-
-      // Validar disponibilidad de stock para diferencias positivas (si no está cancelada)
-      const effectiveNewMap = newStatus === 'Cancelada' ? {} : requestedMap;
-      const allMatIds = new Set([...Object.keys(oldMap), ...Object.keys(effectiveNewMap)]);
-
-      for (const mId of allMatIds) {
-        const diff = (effectiveNewMap[mId] || 0) - (oldMap[mId] || 0);
-        if (diff > 0) {
-          const mat = state.materials.find(m => m.id === mId);
-          if (!mat || mat.stock < diff) {
-            showToast(`Stock insuficiente de ${mat ? mat.code : mId}. Faltan ${diff} unidades.`, 'error');
-            return;
-          }
-        }
-      }
-
-      const finalId = woId || ('OT-2026-' + (101 + state.workOrders.length));
-      const respStaff = teamIds[0] || state.staff[0]?.id || '';
-
-      // Aplicar ajustes de inventario y generar movimientos trazables
-      for (const mId of allMatIds) {
-        const diff = (effectiveNewMap[mId] || 0) - (oldMap[mId] || 0);
-        const mat = state.materials.find(m => m.id === mId);
-        if (mat && diff !== 0) {
-          mat.stock -= diff; // Si diff > 0 resta; si diff < 0 devuelve al stock
-          state.movements.unshift({
-            id: 'mov-' + Date.now() + Math.random().toString(36).slice(2, 5),
-            date: TODAY,
-            type: diff > 0 ? 'Salida' : 'Entrada',
-            materialId: mId,
-            qty: Math.abs(diff),
-            unitCost: mat.unitCost,
-            referenceType: 'Orden de Trabajo',
-            referenceId: finalId,
-            responsibleId: respStaff,
-            notes: diff > 0 ? `Consumo asignado a ${finalId}` : `Devolución desde ${finalId}`
-          });
-        }
-      }
-
-      const finalMaterials = Object.entries(requestedMap).map(([materialId, qty]) => {
-        const mat = state.materials.find(m => m.id === materialId);
-        return { materialId, qty, unitCost: mat ? mat.unitCost : 0 };
-      });
-
       const payload = {
-        id: finalId,
-        title: fd.get('title').trim(),
-        client: fd.get('client').trim(),
-        priority: fd.get('priority'),
-        status: newStatus,
-        startDate: fd.get('startDate'),
-        endDate: fd.get('endDate'),
-        leadId: respStaff,
-        teamIds,
-        vehicleIds,
-        materials: finalMaterials,
-        description: fd.get('description').trim()
+        code: fd.get('code').trim(),
+        name: fd.get('name').trim(),
+        role: fd.get('role').trim(),
+        department: fd.get('department').trim(),
+        phone: fd.get('phone').trim(),
+        vehicleId: fd.get('vehicleId'),
+        status: fd.get('status')
       };
 
-      if (existingWO) {
-        const idx = state.workOrders.findIndex(w => w.id === woId);
-        state.workOrders[idx] = payload;
-        logAudit('Órdenes de Trabajo', `Actualizó ${finalId} (${newStatus})`);
+      if (staffId) {
+        const idx = state.staff.findIndex(x => x.id === staffId);
+        state.staff[idx] = { ...state.staff[idx], ...payload };
+        logAudit('Personal', `Actualizó datos de ${payload.name}`);
       } else {
-        state.workOrders.unshift(payload);
-        logAudit('Órdenes de Trabajo', `Creó ${finalId} para ${payload.client}`);
+        state.staff.push({ id: 'emp-' + Date.now(), manualDaysAdjustment: 0, ...payload });
+        logAudit('Personal', `Registró nuevo colaborador ${payload.name}`);
+      }
+
+      if (payload.vehicleId) {
+        const veh = state.vehicles.find(v => v.id === payload.vehicleId);
+        if (veh) veh.status = 'Asignado';
       }
 
       saveState();
       closeModal();
       renderApp();
-      showToast(`Orden ${finalId} guardada e inventario sincronizado`);
+      showToast('Colaborador guardado correctamente');
+    }
+
+    // ============================================================================
+    // 6. MÓDULO: ÓRDENES DE TRABAJO (OT) INTERCONECTADAS
+    // ============================================================================
+    let woStatusFilter = 'ALL';
+
+    function renderWorkOrders() {
+      const main = document.getElementById('main-content');
+      const filtered = state.workOrders.filter(w => woStatusFilter === 'ALL' || w.status === woStatusFilter);
+
+      main.innerHTML = `
+        <div class="fade-in space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="text-2xl font-bold tracking-tight">Órdenes de Trabajo (OT)</h1>
+              <p class="text-sm text-slate-500 dark:text-slate-400">Ejecución operativa vinculada a inventario, flota, combustible y personal.</p>
+            </div>
+            ${can('workorders', 'create') ? `<button onclick="openWorkOrderModal()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl shadow-sm transition">+ Nueva Orden de Trabajo</button>` : ''}
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            ${['ALL', 'Pendiente', 'En Progreso', 'Completada', 'Cancelada'].map(st => `
+              <button onclick="woStatusFilter='${st}'; renderWorkOrders()" class="px-3.5 py-1.5 text-xs font-semibold rounded-xl border transition ${woStatusFilter === st ? 'bg-brand-600 text-white border-brand-600' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}">
+                ${st === 'ALL' ? 'Todas las OTs' : st}
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="grid grid-cols-1 gap-4">
+            ${filtered.map(wo => {
+              const costs = calculateWorkOrderTotalCost(wo);
+              const statusBadge = wo.status === 'Completada' ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'
+                : wo.status === 'En Progreso' ? 'bg-brand-500/15 text-brand-500 border-brand-500/30'
+                : wo.status === 'Cancelada' ? 'bg-rose-500/15 text-rose-500 border-rose-500/30'
+                : 'bg-amber-500/15 text-amber-500 border-amber-500/30';
+
+              const prioBadge = wo.priority === 'Urgente' ? 'bg-rose-600 text-white' : wo.priority === 'Alta' ? 'bg-amber-500/20 text-amber-500' : 'bg-slate-500/15 text-slate-400';
+
+              return `
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xs">
+                  <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                    <div class="space-y-1.5">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-lg bg-brand-500/15 text-brand-500">${wo.id}</span>
+                        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-lg border ${statusBadge}">${wo.status}</span>
+                        <span class="px-2 py-0.5 text-[11px] font-bold rounded-md ${prioBadge}">${wo.priority}</span>
+                        <span class="text-xs text-slate-500">Cliente: <strong>${wo.client}</strong></span>
+                      </div>
+                      <h3 class="text-lg font-bold">${wo.title}</h3>
+                      <p class="text-xs text-slate-500 dark:text-slate-400">${wo.description || 'Sin descripción adicional'}</p>
+                    </div>
+
+                    <div class="lg:text-right shrink-0 bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/60">
+                      <span class="text-[11px] uppercase font-semibold text-slate-500 block">Costo Consolidado OT</span>
+                      <span class="text-xl font-extrabold text-brand-500">${fmtMoney(costs.total)}</span>
+                      <p class="text-[11px] text-slate-500">Mat: ${fmtMoney(costs.matCost)} • Comb: ${fmtMoney(costs.fuelCost)}</p>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div>
+                      <span class="text-slate-400 block mb-1">Responsable y Cuadrilla</span>
+                      <p class="font-semibold">Líder: ${getStaffName(wo.leadId)}</p>
+                      <p class="text-slate-500">Equipo: ${(wo.teamIds || []).map(id => getStaffName(id)).join(', ') || 'No asignado'}</p>
+                    </div>
+                    <div>
+                      <span class="text-slate-400 block mb-1">Vehículos Asignados</span>
+                      <p class="font-semibold">${(wo.vehicleIds || []).map(id => getVehicleLabel(id)).join(', ') || 'Sin vehículo'}</p>
+                    </div>
+                    <div>
+                      <span class="text-slate-400 block mb-1">Materiales Consumidos (${(wo.materials || []).length})</span>
+                      ${(wo.materials || []).length === 0 ? '<span class="text-slate-400">Ninguno</span>' :
+                        (wo.materials || []).map(m => `<div class="flex justify-between"><span>• ${getMaterialName(m.materialId)}</span><span class="font-mono">x${m.qty}</span></div>`).join('')}
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    ${can('workorders', 'edit') && wo.status !== 'Completada' ? `
+                      <button onclick="changeWorkOrderStatus('${wo.id}', 'En Progreso')" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-brand-500/15 text-brand-500 hover:bg-brand-600 hover:text-white transition">Marcar En Progreso</button>
+                      <button onclick="changeWorkOrderStatus('${wo.id}', 'Completada')" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition">Completar OT</button>
+                    ` : ''}
+                    ${can('workorders', 'delete') ? `<button onclick="deleteWorkOrder('${wo.id}')" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-rose-500/10 text-rose-500 hover:bg-rose-600 hover:text-white transition">Eliminar</button>` : ''}
+                  </div>
+                </div>
+              `;
+            })}
+          </div>
+        </div>
+      `;
+    }
+
+    function openWorkOrderModal() {
+      openModal('Crear Nueva Orden de Trabajo', `
+        <form onsubmit="saveWorkOrder(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Título del Trabajo *</label>
+              <input required name="title" placeholder="Ej. Instalación de variador de frecuencia" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Cliente / Planta *</label>
+              <input required name="client" placeholder="Nombre del cliente" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Prioridad</label>
+              <select name="priority" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
+                <option>Media</option>
+                <option>Alta</option>
+                <option>Urgente</option>
+                <option>Baja</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Técnico Líder *</label>
+              <select name="leadId" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
+                ${state.staff.filter(s=>s.status==='Activo').map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Vehículo Asignado</label>
+              <select name="vehicleId" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
+                <option value="">Sin vehículo</option>
+                ${state.vehicles.map(v => `<option value="${v.id}">${v.plate} — ${v.brandModel}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold uppercase text-brand-500">Consumir Material de Inventario (Descuenta Stock Automáticamente)</label>
+              <button type="button" onclick="addWOMaterialRow()" class="text-xs font-semibold text-brand-500 hover:underline">+ Agregar Material</button>
+            </div>
+            <div id="wo-mat-container" class="space-y-2">
+              <div class="grid grid-cols-12 gap-2 wo-mat-row">
+                <select name="woMatId[]" class="col-span-8 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none">
+                  <option value="">-- Seleccionar material (opcional) --</option>
+                  ${state.materials.map(m => `<option value="${m.id}">${m.code} — ${m.name} (Stock: ${m.stock} ${m.unit})</option>`).join('')}
+                </select>
+                <input type="number" step="0.01" min="0.1" name="woMatQty[]" placeholder="Cant." class="col-span-3 px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none" />
+                <button type="button" onclick="this.closest('.wo-mat-row').remove()" class="col-span-1 text-rose-500 font-bold">✕</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Descripción Técnica</label>
+            <textarea name="description" rows="2" placeholder="Detalles del alcance y entregables..." class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none"></textarea>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800">Cancelar</button>
+            <button type="submit" class="px-5 py-2 text-sm font-semibold rounded-xl bg-brand-600 text-white">Crear Orden de Trabajo</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function addWOMaterialRow() {
+      document.getElementById('wo-mat-container').insertAdjacentHTML('beforeend', `
+        <div class="grid grid-cols-12 gap-2 wo-mat-row">
+          <select name="woMatId[]" class="col-span-8 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none">
+            <option value="">-- Seleccionar material --</option>
+            ${state.materials.map(m => `<option value="${m.id}">${m.code} — ${m.name} (Stock: ${m.stock} ${m.unit})</option>`).join('')}
+          </select>
+          <input type="number" step="0.01" min="0.1" name="woMatQty[]" placeholder="Cant." class="col-span-3 px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none" />
+          <button type="button" onclick="this.closest('.wo-mat-row').remove()" class="col-span-1 text-rose-500 font-bold">✕</button>
+        </div>
+      `);
+    }
+
+    function saveWorkOrder(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const matIds = fd.getAll('woMatId[]');
+      const matQtys = fd.getAll('woMatQty[]');
+      const leadId = fd.get('leadId');
+      const vehicleId = fd.get('vehicleId');
+
+      const consumedMaterials = [];
+      for (let i = 0; i < matIds.length; i++) {
+        const mId = matIds[i];
+        const qty = parseFloat(matQtys[i]) || 0;
+        if (mId && qty > 0) {
+          const mat = state.materials.find(m => m.id === mId);
+          if (!mat) continue;
+          if (mat.stock < qty) {
+            showToast(`Stock insuficiente para ${mat.code} (${mat.stock} disponibles)`, 'error');
+            return;
+          }
+          consumedMaterials.push({ materialId: mId, qty, unitCost: mat.unitCost });
+        }
+      }
+
+      const newId = 'OT-2026-' + (101 + state.workOrders.length);
+      consumedMaterials.forEach(cm => {
+        const mat = state.materials.find(m => m.id === cm.materialId);
+        mat.stock -= cm.qty;
+        state.movements.unshift({
+          id: 'mov-' + Date.now() + Math.random().toString(36).slice(2, 5),
+          date: TODAY,
+          type: 'Salida',
+          materialId: cm.materialId,
+          qty: cm.qty,
+          unitCost: cm.unitCost,
+          referenceType: 'Orden de Trabajo',
+          referenceId: newId,
+          responsibleId: leadId,
+          notes: `Consumo asignado a ${newId}`
+        });
+      });
+
+      state.workOrders.unshift({
+        id: newId,
+        title: fd.get('title').trim(),
+        client: fd.get('client').trim(),
+        priority: fd.get('priority'),
+        status: 'Pendiente',
+        startDate: TODAY,
+        endDate: TODAY,
+        leadId,
+        teamIds: leadId ? [leadId] : [],
+        vehicleIds: vehicleId ? [vehicleId] : [],
+        materials: consumedMaterials,
+        description: fd.get('description').trim()
+      });
+
+      logAudit('Órdenes de Trabajo', `Creó ${newId} (${fd.get('title').trim()}) con ${consumedMaterials.length} material(es)`);
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`Orden ${newId} creada e inventario actualizado`);
+    }
+
+    function changeWorkOrderStatus(woId, newStatus) {
+      const wo = state.workOrders.find(w => w.id === woId);
+      if (!wo) return;
+      wo.status = newStatus;
+      if (newStatus === 'Completada') wo.endDate = TODAY;
+      logAudit('Órdenes de Trabajo', `Cambió estado de ${woId} a "${newStatus}"`);
+      saveState();
+      renderApp();
+      showToast(`${woId} marcada como ${newStatus}`);
     }
 
     function deleteWorkOrder(woId) {
-      const wo = state.workOrders.find(w => w.id === woId);
-      if (!wo) return;
-      // Devolver stock si no estaba cancelada
-      if (wo.status !== 'Cancelada') {
-        (wo.materials || []).forEach(item => {
-          const mat = state.materials.find(m => m.id === item.materialId);
-          if (mat) mat.stock += item.qty;
-        });
-      }
       state.workOrders = state.workOrders.filter(w => w.id !== woId);
-      logAudit('Órdenes de Trabajo', `Eliminó ${woId} y reintegró materiales`);
+      logAudit('Órdenes de Trabajo', `Eliminó orden ${woId}`);
       saveState();
       renderApp();
-      showToast(`Orden ${woId} eliminada y stock restaurado`, 'warning');
+      showToast(`Orden ${woId} eliminada`, 'warning');
     }
 
     // ============================================================================
-    // 7. MÓDULO: USUARIOS, ROLES Y PERMISOS GRANULARES (SOLO ADMIN)
+    // 7. MÓDULO: USUARIOS, ROLES Y PERMISOS GRANULARES
     // ============================================================================
     function renderUsers() {
       const main = document.getElementById('main-content');
+      if (!can('users', 'view')) {
+        main.innerHTML = `<div class="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">No tienes permiso para administrar usuarios.</div>`;
+        return;
+      }
+
       main.innerHTML = `
         <div class="fade-in space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 class="text-2xl font-bold tracking-tight">Usuarios, Roles y Permisos</h1>
-              <p class="text-sm text-slate-500 dark:text-slate-400">Control granular de acceso por módulo (Ver, Crear, Editar, Eliminar) en tiempo real.</p>
+              <p class="text-sm text-slate-500 dark:text-slate-400">Control de acceso granular por módulo y acción (Ver, Crear, Editar, Eliminar).</p>
             </div>
             ${can('users', 'create') ? `<button onclick="openUserModal()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl shadow-sm transition">+ Nuevo Usuario</button>` : ''}
           </div>
 
-          <div class="space-y-5">
+          <div class="grid grid-cols-1 gap-4">
             ${state.users.map(u => `
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
-                  <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-brand-600 text-white font-bold flex items-center justify-center text-sm">
-                      ${u.name.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xs">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <h3 class="text-base font-bold">${u.name}</h3>
+                      <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-brand-500/15 text-brand-400">${u.role}</span>
+                      <span class="px-2 py-0.5 text-xs font-semibold rounded-md ${u.active ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}">${u.active ? 'Activo' : 'Suspendido'}</span>
                     </div>
-                    <div>
-                      <div class="flex items-center gap-2">
-                        <h3 class="font-bold">${u.name}</h3>
-                        <span class="px-2.5 py-0.5 text-xs font-semibold rounded-md bg-brand-500/15 text-brand-500">${u.role}</span>
-                        ${u.password ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-500">Con contraseña</span>' : '<span class="px-2 py-0.5 text-[10px] font-medium rounded-full bg-slate-200 dark:bg-slate-800 text-slate-500">Sin contraseña</span>'}
-                        ${u.id === state.currentUserId ? '<span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/20 text-emerald-500">Sesión Activa</span>' : ''}
-                      </div>
-                      <p class="text-xs text-slate-500">${u.email}</p>
-                    </div>
+                    <p class="text-xs text-slate-500">${u.email}</p>
                   </div>
                   <div class="flex items-center gap-2">
-                    ${can('users', 'edit') ? `<button onclick="openUserModal('${u.id}')" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-brand-600/15 text-brand-500 hover:bg-brand-600 hover:text-white transition">Editar Usuario</button>` : ''}
-                    <button onclick="switchActiveUser('${u.id}')" class="px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-brand-600 hover:text-white transition">Probar como este usuario</button>
+                    ${can('users', 'edit') ? `<button onclick="openUserModal('${u.id}')" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-brand-500 hover:text-white transition">Editar Usuario</button>` : ''}
                   </div>
                 </div>
 
-                <!-- Matriz de Permisos por Módulo -->
                 <div class="overflow-x-auto">
-                  <table class="w-full text-left text-xs">
-                    <thead class="text-slate-500 uppercase bg-slate-50 dark:bg-slate-800/50">
+                  <table class="w-full text-left text-xs border border-slate-200/70 dark:border-slate-800 rounded-xl overflow-hidden">
+                    <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase">
                       <tr>
-                        <th class="px-3 py-2 rounded-l-lg">Módulo</th>
-                        <th class="px-3 py-2 text-center">Ver</th>
-                        <th class="px-3 py-2 text-center">Crear</th>
-                        <th class="px-3 py-2 text-center">Editar</th>
-                        <th class="px-3 py-2 text-center rounded-r-lg">Eliminar</th>
+                        <th class="px-3.5 py-2">Módulo</th>
+                        <th class="px-3.5 py-2 text-center">Ver</th>
+                        <th class="px-3.5 py-2 text-center">Crear</th>
+                        <th class="px-3.5 py-2 text-center">Editar</th>
+                        <th class="px-3.5 py-2 text-center">Eliminar</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                       ${MODULES_CONFIG.map(mod => {
                         const p = u.permissions[mod.id] || { view: false, create: false, edit: false, delete: false };
-                        const disabledAttr = (!can('users', 'edit') || u.id === 'usr-1') ? 'disabled' : '';
                         return `
                           <tr>
-                            <td class="px-3 py-2 font-medium">${mod.label}</td>
+                            <td class="px-3.5 py-2 font-medium">${mod.label}</td>
                             ${['view', 'create', 'edit', 'delete'].map(act => `
-                              <td class="px-3 py-2 text-center">
-                                <input type="checkbox" ${p[act] ? 'checked' : ''} ${disabledAttr} onchange="toggleUserPermission('${u.id}', '${mod.id}', '${act}', this.checked)" class="w-4 h-4 accent-brand-600 rounded cursor-pointer" />
+                              <td class="px-3.5 py-2 text-center">
+                                <input type="checkbox" ${p[act] ? 'checked' : ''} ${!can('users', 'edit') ? 'disabled' : ''} onchange="toggleUserPermission('${u.id}', '${mod.id}', '${act}', this.checked)" class="w-4 h-4 accent-brand-600 rounded cursor-pointer" />
                               </td>
                             `).join('')}
                           </tr>
@@ -4000,172 +4043,152 @@
       `;
     }
 
+    function toggleUserPermission(userId, moduleId, action, checked) {
+      const targetUser = state.users.find(u => u.id === userId);
+      if (!targetUser) return;
+      if (!targetUser.permissions[moduleId]) {
+        targetUser.permissions[moduleId] = { view: false, create: false, edit: false, delete: false };
+      }
+      targetUser.permissions[moduleId][action] = checked;
+      logAudit('Usuarios', `Actualizó permiso [${moduleId}.${action}=${checked}] para ${targetUser.name}`);
+      saveState();
+      renderTopbarUserSelector();
+      renderSidebar();
+      showToast('Permiso actualizado');
+    }
+
     function openUserModal(userId = null) {
       const u = userId ? state.users.find(x => x.id === userId) : null;
-      openModal(u ? `Editar Usuario (${u.name})` : 'Crear Nuevo Usuario del Sistema', `
-        <form onsubmit="saveUser(event, '${userId || ''}')" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Nombre Completo *</label>
-            <input required name="name" value="${u ? u.name : ''}" placeholder="Ej. Tu Nombre" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+      openModal(u ? `Editar Usuario — ${u.name}` : 'Crear Nuevo Usuario', `
+        <form onsubmit="saveUserAccount(event, '${userId || ''}')" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Nombre Completo *</label>
+              <input required name="name" value="${u ? u.name : ''}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Correo Electrónico *</label>
+              <input required type="email" name="email" value="${u ? u.email : ''}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Correo Corporativo *</label>
-              <input required type="email" name="email" value="${u ? u.email : ''}" placeholder="usuario@tuempresa.com" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Rol / Cargo *</label>
+              <input required name="role" value="${u ? u.role : 'Operador'}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">${u ? 'Rol / Cargo *' : 'Plantilla de Rol *'}</label>
-              ${u ? `
-                <input required name="role" value="${u.role}" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
-              ` : `
-                <select name="roleTemplate" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
-                  <option value="Administrador">Administrador (Acceso Total)</option>
-                  <option value="Almacenista / Logística">Almacenista / Logística</option>
-                  <option value="Supervisor de Operaciones">Supervisor de Operaciones</option>
-                </select>
-              `}
+              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Estado</label>
+              <select name="active" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none">
+                <option value="true" ${!u || u.active ? 'selected' : ''}>Activo</option>
+                <option value="false" ${u && !u.active ? 'selected' : ''}>Suspendido</option>
+              </select>
             </div>
           </div>
-          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2">
-            <label class="block text-xs font-semibold uppercase text-slate-500">Contraseña de Acceso (Opcional)</label>
-            <input type="password" name="password" value="${u && u.password ? u.password : ''}" placeholder="${u ? 'Deja vacío para quitar contraseña' : 'Escribe una contraseña o déjalo vacío'}" class="w-full px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
-            <p class="text-[11px] text-slate-500">Si estableces una contraseña, el sistema la pedirá al cambiar a este usuario.</p>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Contraseña (opcional)</label>
+            <input type="password" name="password" value="${u && u.password ? u.password : ''}" placeholder="Dejar vacío si no requiere contraseña" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none" />
           </div>
           <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
             <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800">Cancelar</button>
-            <button type="submit" class="px-5 py-2 text-sm font-semibold rounded-xl bg-brand-600 text-white">${u ? 'Guardar Cambios' : 'Crear Usuario'}</button>
+            <button type="submit" class="px-5 py-2 text-sm font-semibold rounded-xl bg-brand-600 text-white">Guardar Usuario</button>
           </div>
         </form>
-      `);
+      `, 'max-w-lg');
     }
 
-    function saveUser(e, userId) {
+    function saveUserAccount(e, userId) {
       e.preventDefault();
       const fd = new FormData(e.target);
-      const password = (fd.get('password') || '').trim();
+      const name = fd.get('name').trim();
+      const email = fd.get('email').trim();
+      const role = fd.get('role').trim();
+      const active = fd.get('active') === 'true';
+      const password = fd.get('password') || '';
 
       if (userId) {
-        const u = state.users.find(x => x.id === userId);
-        if (!u) return;
-        u.name = fd.get('name').trim();
-        u.email = fd.get('email').trim();
-        u.role = fd.get('role').trim();
-        u.password = password;
-        logAudit('Seguridad', `Editó datos y seguridad del usuario ${u.name}`);
-        showToast('Usuario actualizado correctamente');
+        const idx = state.users.findIndex(x => x.id === userId);
+        state.users[idx] = { ...state.users[idx], name, email, role, active, password };
+        logAudit('Usuarios', `Editó usuario ${name}`);
       } else {
-        const role = fd.get('roleTemplate');
-        const templateUser = state.users.find(u => u.role === role) || state.users[1];
+        const defaultPerms = {};
+        MODULES_CONFIG.forEach(m => {
+          defaultPerms[m.id] = { view: m.id !== 'users', create: false, edit: false, delete: false };
+        });
         state.users.push({
           id: 'usr-' + Date.now(),
-          name: fd.get('name').trim(),
-          email: fd.get('email').trim(),
+          name,
+          email,
           role,
+          active,
           password,
-          active: true,
-          permissions: JSON.parse(JSON.stringify(templateUser.permissions))
+          permissions: defaultPerms
         });
-        logAudit('Seguridad', `Creó usuario ${fd.get('name')} con rol ${role}`);
-        showToast('Usuario creado correctamente');
+        logAudit('Usuarios', `Creó usuario ${name} (${role})`);
       }
 
       saveState();
       closeModal();
       renderApp();
-    }
-
-    function toggleUserPermission(userId, moduleId, action, value) {
-      const user = state.users.find(u => u.id === userId);
-      if (!user) return;
-      if (!user.permissions[moduleId]) user.permissions[moduleId] = { view: false, create: false, edit: false, delete: false };
-      user.permissions[moduleId][action] = value;
-      if (action !== 'view' && value) user.permissions[moduleId].view = true;
-      if (action === 'view' && !value) {
-        user.permissions[moduleId].create = false;
-        user.permissions[moduleId].edit = false;
-        user.permissions[moduleId].delete = false;
-      }
-      logAudit('Seguridad', `Modificó permiso [${moduleId}.${action}] para ${user.name}`);
-      saveState();
-      renderApp();
-      showToast('Permisos actualizados');
+      showToast('Usuario guardado correctamente');
     }
 
     // ============================================================================
-    // HERRAMIENTAS DE RESPALDO Y RESTAURACIÓN DEMO
+    // RESPALDO JSON Y RESTAURACIÓN DE DATOS DEMO
     // ============================================================================
     function exportBackupJSON() {
       const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(state, null, 2));
-      const a = document.createElement('a');
-      a.setAttribute('href', dataStr);
-      a.setAttribute('download', `NexusSGI_Respaldo_${TODAY}.json`);
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      const dlAnchor = document.createElement('a');
+      dlAnchor.setAttribute('href', dataStr);
+      dlAnchor.setAttribute('download', `NexusSGI_Respaldo_${TODAY}.json`);
+      document.body.appendChild(dlAnchor);
+      dlAnchor.click();
+      dlAnchor.remove();
+      logAudit('Sistema', 'Exportó respaldo completo en formato JSON');
+      saveState();
       showToast('Respaldo JSON descargado');
     }
 
-    function importBackupJSON(input) {
-      const file = input.files && input.files[0];
+    function importBackupJSON(inputElement) {
+      const file = inputElement && inputElement.files && inputElement.files[0];
       if (!file) return;
+
       const reader = new FileReader();
       reader.onload = function (evt) {
         try {
-          const parsed = JSON.parse(evt.target && evt.target.result ? String(evt.target.result) : '');
-          if (!parsed || !Array.isArray(parsed.users) || !Array.isArray(parsed.materials)) {
-            showToast('El archivo JSON no tiene una estructura de respaldo válida', 'error');
+          const rawText = evt.target && evt.target.result ? String(evt.target.result) : '';
+          const parsed = JSON.parse(rawText);
+          if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.users) || !Array.isArray(parsed.materials)) {
+            showToast('El archivo JSON no corresponde a un respaldo válido del sistema', 'error');
             return;
           }
-          saveState(parsed);
-          logAudit('Configuración', `Importó respaldo desde ${file.name}`);
+
+          const normalized = normalizeLoadedState(parsed);
+          saveState(normalized);
+          logAudit('Sistema', `Importó respaldo JSON (${file.name})`);
           saveState();
           renderApp();
-          showToast('Respaldo importado correctamente');
+          showToast('Respaldo JSON importado correctamente');
         } catch (err) {
-          showToast('No se pudo leer el archivo de respaldo JSON', 'error');
+          console.error('Error al importar JSON:', err);
+          showToast('No se pudo leer el archivo JSON', 'error');
         } finally {
-          input.value = '';
+          inputElement.value = '';
         }
       };
       reader.readAsText(file);
     }
 
     function confirmResetDemo() {
-      const adminUser = state.users.find(u => u.id === 'usr-1' || u.role === 'Administrador') || state.users[0];
-      const hasAdminPassword = !!(adminUser && adminUser.password);
-
       openModal('Restaurar Datos de Demostración', `
-        <form onsubmit="executeResetDemo(event)" class="space-y-4">
-          <p class="text-sm text-slate-600 dark:text-slate-300">Esta acción borrará todo el inventario, vehículos, órdenes de trabajo y registros actuales para volver a los valores iniciales. Por seguridad, requiere autorización del administrador (<strong>${adminUser ? adminUser.name : 'Administrador'}</strong>).</p>
-          ${hasAdminPassword ? `
-            <div>
-              <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Contraseña del Administrador *</label>
-              <input required type="password" name="adminPassword" autofocus placeholder="Ingresa la contraseña del administrador" class="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm outline-none focus:border-rose-500" />
-            </div>
-          ` : `
-            <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-600 dark:text-amber-400">
-              El usuario administrador aún no tiene contraseña configurada. Puedes asignarle una desde el módulo <strong>Usuarios y Permisos</strong> para mayor protección.
-            </div>
-          `}
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800">Cancelar</button>
-            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white">Sí, Restaurar Todo</button>
-          </div>
-        </form>
+        <p class="text-sm text-slate-600 dark:text-slate-300 mb-6">Esto reemplazará los datos actuales por el set inicial de demostración y sincronizará con Supabase. ¿Deseas continuar?</p>
+        <div class="flex justify-end gap-2">
+          <button onclick="closeModal()" class="px-4 py-2 text-sm rounded-xl bg-slate-100 dark:bg-slate-800">Cancelar</button>
+          <button onclick="executeResetDemo()" class="px-4 py-2 text-sm font-semibold rounded-xl bg-rose-600 text-white">Restaurar Ahora</button>
+        </div>
       `, 'max-w-md');
     }
 
-    function executeResetDemo(e) {
-      if (e && typeof e.preventDefault === 'function') e.preventDefault();
-      const adminUser = state.users.find(u => u.id === 'usr-1' || u.role === 'Administrador') || state.users[0];
-      if (adminUser && adminUser.password) {
-        const fd = e && e.target ? new FormData(e.target) : null;
-        const inputPass = fd ? (fd.get('adminPassword') || '') : '';
-        if (inputPass !== adminUser.password) {
-          showToast('Contraseña del administrador incorrecta. No se borró nada.', 'error');
-          return;
-        }
-      }
+    function executeResetDemo() {
       localStorage.removeItem(STORAGE_KEY);
       state = getDefaultState();
       state.isAuthenticated = true;
@@ -4175,9 +4198,12 @@
       showToast('Datos de demostración restaurados', 'info');
     }
 
-    // Inicializar aplicación al cargar
+    // ============================================================================
+    // INICIALIZACIÓN DE LA APLICACIÓN
+    // ============================================================================
     window.addEventListener('DOMContentLoaded', () => {
       renderApp();
+      initSupabaseSync();
     });
   </script>
 </body>
