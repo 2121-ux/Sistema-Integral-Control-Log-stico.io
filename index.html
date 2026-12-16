@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NexusSGI — Sistema Integral Control Logístico</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased">
+
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <div class="min-h-screen flex flex-col">
+    <header class="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-4 lg:px-8 gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white font-bold flex items-center justify-center shrink-0">NS</div>
+        <div class="min-w-0">
+          <h1 id="system-title" class="text-sm sm:text-base font-bold truncate">Sistema Integral Control Logístico</h1>
+          <p class="text-[11px] text-slate-500 truncate">Conexión directa REST + Respaldo Local</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+        <span id="cloud-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500">Modo local</span>
+        <button onclick="syncWithCloud(true)" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">Sync</button>
+        <button onclick="exportBackupJSON()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition">Exportar JSON</button>
+        <button onclick="document.getElementById('import-file').click()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition">Importar JSON</button>
+        <input id="import-file" type="file" accept=".json,application/json" onchange="importBackupJSON(this)" class="hidden" />
+      </div>
+    </header>
+
+    <main id="main-content" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6"></main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'nexussgi_erp_state_v1';
+    const SB_URL = 'https://mlzodregrjrhsxlmunjtu.supabase.co';
+    const SB_KEY = 'sb_publishable_4sPe7NhoRJP9YaQbf4GAAw_3lFk-1Zn';
+    const SB_TABLE = 'nexussgi_estado';
+    const SB_ROW_ID = 'estado_global';
+
+    let isConnected = false;
+    let lastErrorMessage = '';
+
+    function getDefaultState() {
+      return {
+        systemName: 'Sistema Integral Control Logístico',
+        updatedAt: new Date().toISOString(),
+        materials: [],
+        workOrders: [],
+        vehicles: [],
+        staff: [],
+        purchases: [],
+        users: []
+      };
+    }
+
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            return { ...getDefaultState(), ...parsed };
+          }
+        }
+      } catch (e) {
+        console.error('Error leyendo localStorage:', e);
+      }
+      const def = getDefaultState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
+      return def;
+    }
+
+    let appState = loadLocalState();
+
+    function setBadge(online, label) {
+      const badge = document.getElementById('cloud-badge');
+      if (!badge) return;
+      badge.textContent = label || (online ? 'En línea' : 'Modo local');
+      badge.className = online
+        ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500'
+        : 'px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500';
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const color = type === 'success' ? 'bg-emerald-600 text-white' : type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-white';
+      const el = document.createElement('div');
+      el.className = `px-4 py-3 rounded-xl shadow-lg text-xs font-semibold pointer-events-auto fade-in ${color}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+
+    function saveLocalState(nextState) {
+      appState = { ...getDefaultState(), ...nextState, updatedAt: new Date().toISOString() };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      renderDashboard();
+    }
+
+    async function fetchRemoteState() {
+      const url = `${SB_URL}/rest/v1/${SB_TABLE}?id=eq.${encodeURIComponent(SB_ROW_ID)}&select=payload,updated_at`;
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'apikey': SB_KEY,
+          'Authorization': `Bearer ${SB_KEY}`,
+          'Accept': 'application/json'
+        }
+      });
+
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`HTTP ${res.status}: ${text || res.statusText}`);
+      }
+
+      const rows = await res.json();
+      return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+    }
+
+    async function pushRemoteState(stateToPush) {
+      const url = `${SB_URL}/rest/v1/${SB_TABLE}?on_conflict=id`;
+      const body = [{
+        id: SB_ROW_ID,
+        payload: stateToPush,
+        updated_at: new Date().toISOString()
+      }];
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'apikey': SB_KEY,
+          'Authorization': `Bearer ${SB_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates,return=minimal'
+        },
+        body: JSON.stringify(body)
+      });
+
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`HTTP ${res.status}: ${text || res.statusText}`);
+      }
+    }
+
+    async function syncWithCloud(notify = true) {
+      try {
+        lastErrorMessage = '';
+        await pushRemoteState(appState);
+        const remote = await fetchRemoteState();
+        if (remote && remote.payload && typeof remote.payload === 'object') {
+          appState = { ...getDefaultState(), ...remote.payload };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        }
+        isConnected = true;
+        setBadge(true, 'En línea');
+        renderDashboard();
+        if (notify) showToast('Conectado y sincronizado con Supabase', 'success');
+      } catch (err) {
+        isConnected = false;
+        lastErrorMessage = err && err.message ? err.message : String(err);
+        setBadge(false, 'Modo local');
+        renderDashboard();
+        if (notify) showToast(`Sin conexión a nube: ${lastErrorMessage}`, 'error');
+      }
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `NexusSGI_Respaldo_${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Respaldo JSON descargado', 'success');
+    }
+
+    function importBackupJSON(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const parsed = JSON.parse(String(ev.target.result || '{}'));
+          if (!parsed || typeof parsed !== 'object') {
+            showToast('El archivo JSON no tiene un formato válido', 'error');
+            return;
+          }
+          saveLocalState(parsed);
+          showToast('Datos cargados localmente. Sincronizando...', 'info');
+          await syncWithCloud(true);
+        } catch (err) {
+          showToast('Error al leer el archivo JSON', 'error');
+        } finally {
+          input.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function renderDashboard() {
+      document.getElementById('system-title').textContent = appState.systemName || 'Sistema Integral Control Logístico';
+      const mats = Array.isArray(appState.materials) ? appState.materials.length : 0;
+      const wos = Array.isArray(appState.workOrders) ? appState.workOrders.length : 0;
+      const vehs = Array.isArray(appState.vehicles) ? appState.vehicles.length : 0;
+      const staff = Array.isArray(appState.staff) ? appState.staff.length : 0;
+
+      document.getElementById('main-content').innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 fade-in">
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <p class="text-xs text-slate-500">Materiales</p>
+            <p class="text-2xl font-extrabold mt-1">${mats}</p>
+          </div>
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <p class="text-xs text-slate-500">Órdenes de Trabajo</p>
+            <p class="text-2xl font-extrabold mt-1">${wos}</p>
+          </div>
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <p class="text-xs text-slate-500">Vehículos</p>
+            <p class="text-2xl font-extrabold mt-1">${vehs}</p>
+          </div>
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <p class="text-xs text-slate-500">Personal</p>
+            <p class="text-2xl font-extrabold mt-1">${staff}</p>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+          <p class="font-bold text-sm">Estado de conexión</p>
+          <p class="text-slate-500"><strong>Modo actual:</strong> ${isConnected ? 'En línea con Supabase' : 'Modo local (guardado en el navegador)'}</p>
+          <p class="text-slate-500"><strong>Última actualización:</strong> ${appState.updatedAt || 'N/A'}</p>
+          ${lastErrorMessage ? `<p class="text-rose-500"><strong>Detalle:</strong> ${lastErrorMessage}</p>` : ''}
+        </div>
+      `;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderDashboard();
+      syncWithCloud(false);
+    });
+  </script>
+</body>
+</html>
